@@ -229,7 +229,8 @@ namespace settings {
           }
         };
         for (const auto& entry : entries) {
-          if (!std::holds_alternative<ButtonSetting>(entry.control)) {
+          if (!std::holds_alternative<ButtonSetting>(entry.control)
+              && !std::holds_alternative<ThemeSummarySetting>(entry.control)) {
             verify(entry.path, "override");
           }
         }

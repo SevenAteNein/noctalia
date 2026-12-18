@@ -266,6 +266,25 @@ namespace settings {
     std::string emptyText;
   };
 
+  // One choice among cards that stay in view, each with its option's colours when it has a
+  // preview (themes), else its label alone (wallpaper colour schemes). Stores the chosen value.
+  struct PaletteGridSetting {
+    std::vector<SelectOption> options;
+    std::string selectedValue;
+  };
+
+  // The current theme at a glance: its name, where its colours come from, and a small picture of
+  // the shell drawn in the live palette. Display only (no path); the settings window wires the
+  // buttons.
+  struct ThemeSummarySetting {
+    std::string name;
+    std::string detail;
+    std::string inspectLabel;
+    std::function<void()> inspect;
+    std::string templatesLabel;
+    std::function<void()> openTemplates;
+  };
+
   struct ButtonSetting {
     std::string label;
     std::function<void()> action;
@@ -294,7 +313,7 @@ namespace settings {
       OptionalStepperSetting, StepperSetting, LengthSetting, ListSetting, StringMapSetting, ShortcutListSetting,
       KeybindListSetting, SessionPanelActionsSetting, IdleBehaviorsSetting, NotificationFiltersSetting,
       MultiSelectSetting, TemplateGridSetting, ButtonSetting, ColorSpecPickerSetting, SearchPickerSetting,
-      GestureActionSetting>;
+      GestureActionSetting, PaletteGridSetting, ThemeSummarySetting>;
 
   // Visibility predicate, evaluated against the same Config the registry was built from
   // (the registry rebuilds on every config change). Capture snapshot values or read the

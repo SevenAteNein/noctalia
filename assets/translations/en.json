@@ -1489,6 +1489,7 @@
         "launcher": "Launcher",
         "layout": "Layout",
         "lifecycle": "Lifecycle",
+        "light-dark": "Light and Dark",
         "location": "Location",
         "lock-screen": "Lock Screen",
         "media": "Media",
@@ -1763,12 +1764,19 @@
         }
       },
       "theme": {
+        "choice": {
+          "built-in": "Built-In",
+          "community": "Community",
+          "custom": "My Own",
+          "wallpaper": "From Wallpaper"
+        },
         "mode": {
           "dark": "Dark",
           "light": "Light"
         },
         "shell-mode": {
-          "follow": "Follow"
+          "follow": "Follow",
+          "same-as-above": "Same as Above"
         },
         "source": {
           "built-in": "Built-In",
@@ -1970,9 +1978,21 @@
           "description": "Recolor application icons across the shell to match the active palette",
           "label": "Colorize App Icons"
         },
+        "apps-follow": {
+          "description": "Browsers and other apps switch between dark and light with Brightness",
+          "label": "Tell Apps to Follow"
+        },
+        "brightness": {
+          "description": "Dark, light, or switch with the time of day, for the shell and your apps",
+          "label": "Brightness"
+        },
         "builtin-palette": {
           "description": "Choose a palette from the bundled catalog",
           "label": "Built-In Palette"
+        },
+        "builtin-themes": {
+          "description": "Themes that come with Noctalia",
+          "label": "Built-In Themes"
         },
         "button-borders": {
           "description": "Draw outlines around buttons throughout the shell",
@@ -1981,6 +2001,10 @@
         "card-borders": {
           "description": "Draw outlines around section cards inside panels and the settings window",
           "label": "Card Borders"
+        },
+        "choose-theme": {
+          "description": "Its colors are used by the shell and, through templates, by your apps",
+          "label": "Choose a Theme"
         },
         "community-palette": {
           "description": "Choose a palette from the community catalog",
@@ -2044,6 +2068,10 @@
           "description": "Anchor dark surfaces to true black, preventing banding on OLED panels (dark mode only)",
           "label": "Pure Black"
         },
+        "shell-brightness": {
+          "description": "Keep Noctalia itself dark or light regardless of the setting above",
+          "label": "Shell Brightness"
+        },
         "shell-theme-mode": {
           "description": "Pin Noctalia's own light or dark mode; Follow keeps it in sync with Theme Mode",
           "label": "Shell Theme Mode"
@@ -2060,6 +2088,19 @@
           "description": "Palette matches terminal colors to the wallpaper; Standard keeps red, green and yellow recognizable",
           "label": "Terminal Colors"
         },
+        "theme-current": {
+          "description": "What the shell and your apps look like right now",
+          "inspect": "Inspect Colors",
+          "label": "Current Theme",
+          "none": "None chosen yet",
+          "source": {
+            "built-in": "Built-in theme",
+            "community": "Community theme",
+            "custom": "Your own theme",
+            "wallpaper": "From the wallpaper"
+          },
+          "templates": "Templates…"
+        },
         "theme-mode": {
           "description": "Choose Dark, Light, or Auto based on time of day; also applies to apps through templates",
           "label": "Theme Mode"
@@ -2071,6 +2112,10 @@
         "wallpaper-generation-scheme": {
           "description": "Choose how wallpaper colors are converted into a palette",
           "label": "Wallpaper Generation Scheme"
+        },
+        "wallpaper-themes": {
+          "description": "How the wallpaper's colors become a theme; it changes along with the wallpaper",
+          "label": "Color Scheme"
         }
       },
       "backdrop": {

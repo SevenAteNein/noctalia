@@ -1371,6 +1371,7 @@ if build_tests
     'template_hook_async',
     'template_hook_runner',
     'template_output',
+    'theme_settings_layout',
     'theme_shell_mode',
     'time_format',
     'toplevel_thumbnail_capture',
@@ -1417,7 +1418,7 @@ if build_tests
         test_args = [meson.project_source_root() / 'assets']
       elif test_name == 'i18n_supported_languages'
         test_args = [meson.project_source_root() / 'assets' / 'translations']
-      elif test_name == 'settings_search'
+      elif test_name in ['settings_search', 'theme_settings_layout']
         test_args = [meson.project_source_root() / 'assets']
       endif
       test(test_name, test_exe, args: test_args)

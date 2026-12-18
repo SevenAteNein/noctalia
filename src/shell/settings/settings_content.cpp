@@ -614,6 +614,242 @@ namespace settings {
       section.addChild(std::move(block));
     };
 
+    // A strip of a theme's colours: its surface, then up to three accents.
+    const auto makeColorBand = [scale](const ColorSwatchPreview& preview, float height) {
+      auto band = ui::row({
+          .align = FlexAlign::Stretch,
+          .styleRadius = Style::radiusSm,
+          .styleRadiusScale = scale,
+          .fillWidth = true,
+          .clipChildren = true,
+          .height = height,
+      });
+      if (preview.surface.has_value()) {
+        band->addChild(ui::column({.fill = *preview.surface, .fillHeight = true, .flexGrow = 2.0F}));
+      }
+      for (std::size_t i = 0; i < preview.swatches.size() && i < 3; ++i) {
+        band->addChild(ui::column({.fill = preview.swatches[i], .fillHeight = true, .flexGrow = 1.0F}));
+      }
+      return band;
+    };
+
+    const auto makePaletteGridBlock = [&](Flex& section, const SettingEntry& entry,
+                                          const PaletteGridSetting& setting) {
+      const bool overridden = (ctx.configService != nullptr && ctx.configService->hasEffectiveOverride(entry.path));
+      auto block = makeCollectionBlock(entry, overridden, false, false, false, false, true);
+
+      constexpr std::size_t kCardsPerRow = 5;
+      auto grid = ui::column({
+          .align = FlexAlign::Stretch,
+          .gap = Style::spaceSm * scale,
+          .configure = [scale](Flex& flex) { flex.setPadding(Style::spaceMd * scale, 0.0F, 0.0F, 0.0F); },
+      });
+      std::unique_ptr<Flex> row;
+      std::size_t countInRow = 0;
+      const auto flushRow = [&] {
+        if (row == nullptr) {
+          return;
+        }
+        while (countInRow > 0 && countInRow < kCardsPerRow) {
+          row->addChild(ui::row({.fillWidth = true, .flexGrow = 1.0F}));
+          ++countInRow;
+        }
+        grid->addChild(std::move(row));
+        countInRow = 0;
+      };
+
+      for (const auto& option : setting.options) {
+        if (row == nullptr || countInRow == kCardsPerRow) {
+          flushRow();
+          row = ui::row({.align = FlexAlign::Stretch, .gap = Style::spaceSm * scale, .fillWidth = true});
+        }
+        const bool chosen = option.value == setting.selectedValue;
+        const auto stateColors = [chosen](ColorRole border, float alpha) {
+          return Button::ButtonStateColors{
+              .bg = colorSpecFromRole(chosen ? ColorRole::SurfaceContainer : ColorRole::SurfaceContainerLow),
+              .border = colorSpecFromRole(border, alpha),
+              .label = colorSpecFromRole(ColorRole::OnSurface),
+          };
+        };
+        Button::ButtonPalette palette{
+            .borderWidth = (chosen ? 2.0F : 1.0F) * scale,
+            .normal = stateColors(
+                chosen ? ColorRole::Primary : ColorRole::OutlineVariant, chosen ? 1.0F : Style::disabledOutlineAlpha
+            ),
+            .hover = stateColors(ColorRole::Primary, chosen ? 1.0F : 0.6F),
+            .pressed = stateColors(ColorRole::Primary, 1.0F),
+            .disabled = stateColors(ColorRole::OutlineVariant, Style::disabledOutlineAlpha),
+            .selected = std::nullopt,
+        };
+
+        auto content = ui::column({.align = FlexAlign::Stretch, .gap = Style::spaceXs * scale, .flexGrow = 1.0F});
+        if (!option.preview.empty()) {
+          content->addChild(makeColorBand(option.preview, 30.0F * scale));
+        }
+        auto caption = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs * scale, .fillWidth = true});
+        caption->addChild(
+            ui::label({
+                .text = option.label,
+                .fontSize = Style::fontSizeBody * scale,
+                .fontWeight = chosen ? FontWeight::Bold : FontWeight::Medium,
+                .color = colorSpecFromRole(ColorRole::OnSurface),
+                .maxLines = 1,
+                .ellipsize = TextEllipsize::End,
+                .flexGrow = 1.0F,
+            })
+        );
+        if (chosen) {
+          caption->addChild(
+              ui::glyph({
+                  .glyph = "check",
+                  .glyphSize = Style::fontSizeBody * scale,
+                  .color = colorSpecFromRole(ColorRole::Primary),
+              })
+          );
+        }
+        content->addChild(std::move(caption));
+        if (!option.description.empty()) {
+          content->addChild(makeSettingSubtitleLabel(option.description, scale));
+        }
+
+        auto card = ui::button({
+            .contentAlign = ButtonContentAlign::Start,
+            .customPalette = palette,
+            .tooltip = option.label,
+            .minHeight = Style::controlHeight * scale,
+            .paddingV = Style::spaceSm * scale,
+            .paddingH = Style::spaceSm * scale,
+            .styleRadius = Style::radiusMd,
+            .styleRadiusScale = scale,
+            .flexGrow = 1.0F,
+            .onClick = [setOverride = ctx.setOverride, path = entry.path, value = option.value, chosen] {
+              if (!chosen) {
+                setOverride(path, value);
+              }
+            },
+        });
+        card->addChild(std::move(content));
+        row->addChild(std::move(card));
+        ++countInRow;
+      }
+      flushRow();
+
+      block->addChild(std::move(grid));
+      section.addChild(std::move(block));
+    };
+
+    // The current theme: a small picture of the shell in the live palette, its name, where it
+    // comes from, and the ways to look closer.
+    const auto makeThemeSummaryBlock = [&](Flex& section, const SettingEntry& entry,
+                                           const ThemeSummarySetting& summary) {
+      auto block = makeCollectionBlock(entry, false, false, false, false, false, true);
+
+      auto card = ui::row({
+          .align = FlexAlign::Center,
+          .gap = Style::spaceMd * scale,
+          .padding = Style::spaceSm * scale,
+          .fill = colorSpecFromRole(ColorRole::SurfaceContainerLow),
+          .styleRadius = Style::radiusMd,
+          .styleRadiusScale = scale,
+          .border = colorSpecFromRole(ColorRole::OutlineVariant, Style::disabledOutlineAlpha),
+          .fillWidth = true,
+      });
+
+      const auto pill = [scale](ColorRole role, float width) {
+        return ui::box({
+            .fill = colorSpecFromRole(role),
+            .radius = 3.0F * scale,
+            .width = width * scale,
+            .height = 6.0F * scale,
+        });
+      };
+      auto bar = ui::row({
+          .align = FlexAlign::Center,
+          .gap = 4.0F * scale,
+          .paddingH = 6.0F * scale,
+          .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
+          .fillWidth = true,
+          .height = 16.0F * scale,
+      });
+      bar->addChild(pill(ColorRole::Primary, 18.0F));
+      bar->addChild(pill(ColorRole::Secondary, 10.0F));
+      bar->addChild(ui::spacer());
+      bar->addChild(pill(ColorRole::Tertiary, 10.0F));
+      const auto window = [scale](ColorRole accent) {
+        return ui::box({
+            .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
+            .border = colorSpecFromRole(accent),
+            .borderWidth = 2.0F * scale,
+            .radius = 6.0F * scale,
+            .flexGrow = 1.0F,
+        });
+      };
+      auto desktop = ui::row({
+          .align = FlexAlign::Stretch,
+          .gap = 6.0F * scale,
+          .padding = 8.0F * scale,
+          .fillWidth = true,
+          .flexGrow = 1.0F,
+      });
+      desktop->addChild(window(ColorRole::Primary));
+      desktop->addChild(window(ColorRole::Tertiary));
+      auto picture = ui::column({
+          .align = FlexAlign::Stretch,
+          .fill = colorSpecFromRole(ColorRole::Surface),
+          .styleRadius = Style::radiusSm,
+          .styleRadiusScale = scale,
+          .clipChildren = true,
+          .width = 150.0F * scale,
+          .height = 92.0F * scale,
+      });
+      picture->addChild(std::move(bar));
+      picture->addChild(std::move(desktop));
+      card->addChild(std::move(picture));
+
+      auto text = ui::column({.align = FlexAlign::Start, .gap = Style::spaceXs * scale, .flexGrow = 1.0F});
+      text->addChild(
+          ui::label({
+              .text = summary.name,
+              .fontSize = Style::fontSizeTitle * scale,
+              .fontWeight = FontWeight::Bold,
+              .color = colorSpecFromRole(ColorRole::OnSurface),
+              .maxLines = 1,
+              .ellipsize = TextEllipsize::End,
+          })
+      );
+      text->addChild(makeSettingSubtitleLabel(summary.detail, scale));
+      auto actions = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm * scale});
+      actions->addChild(
+          ui::button({
+              .text = summary.inspectLabel,
+              .glyph = "color-swatch",
+              .fontSize = Style::fontSizeBody * scale,
+              .glyphSize = Style::fontSizeBody * scale,
+              .minHeight = Style::controlHeightSm * scale,
+              .paddingH = Style::spaceMd * scale,
+              .styleRadius = Style::radiusMd,
+              .styleRadiusScale = scale,
+              .onClick = summary.inspect,
+          })
+      );
+      actions->addChild(
+          ui::button({
+              .text = summary.templatesLabel,
+              .fontSize = Style::fontSizeBody * scale,
+              .minHeight = Style::controlHeightSm * scale,
+              .paddingH = Style::spaceMd * scale,
+              .styleRadius = Style::radiusMd,
+              .styleRadiusScale = scale,
+              .onClick = summary.openTemplates,
+          })
+      );
+      text->addChild(std::move(actions));
+      card->addChild(std::move(text));
+
+      block->addChild(std::move(card));
+      section.addChild(std::move(block));
+    };
+
     const auto makeKeybindListBlock = [&](Flex& section, const SettingEntry& entry,
                                           const KeybindListSetting& keybinds) {
       const bool overridden = (ctx.configService != nullptr && ctx.configService->hasEffectiveOverride(entry.path));
@@ -1119,6 +1355,10 @@ namespace settings {
               return nullptr;
             } else if constexpr (std::is_same_v<T, TemplateGridSetting>) {
               return nullptr;
+            } else if constexpr (std::is_same_v<T, PaletteGridSetting>) {
+              return nullptr;
+            } else if constexpr (std::is_same_v<T, ThemeSummarySetting>) {
+              return nullptr;
             } else if constexpr (std::is_same_v<T, ListSetting>) {
               return nullptr;
             } else if constexpr (std::is_same_v<T, StringMapSetting>) {
@@ -1397,6 +1637,10 @@ namespace settings {
           makeMultiSelectBlock(*activeGroupBody, entry, *multi);
         } else if (const auto* templates = std::get_if<TemplateGridSetting>(&entry.control)) {
           makeTemplateGridBlock(*activeGroupBody, entry, *templates);
+        } else if (const auto* paletteGrid = std::get_if<PaletteGridSetting>(&entry.control)) {
+          makePaletteGridBlock(*activeGroupBody, entry, *paletteGrid);
+        } else if (const auto* themeSummary = std::get_if<ThemeSummarySetting>(&entry.control)) {
+          makeThemeSummaryBlock(*activeGroupBody, entry, *themeSummary);
         } else {
           makeRow(*activeGroupBody, entry, makeControl(entry));
         }

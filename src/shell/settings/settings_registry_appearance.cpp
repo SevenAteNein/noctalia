@@ -28,24 +28,6 @@ namespace settings::registry {
 
   namespace {
 
-    SelectSetting builtinPaletteSelect(std::string_view selected, ThemeMode mode) {
-      std::vector<SelectOption> opts;
-      opts.reserve(noctalia::theme::builtinPalettes().size());
-      for (const auto& palette : noctalia::theme::builtinPalettes()) {
-        opts.push_back(
-            SelectOption{
-                .value = std::string(palette.name),
-                .label = std::string(palette.name),
-                .description = {},
-                .preview = builtinPaletteSwatchPreview(palette, mode),
-            }
-        );
-      }
-      return SelectSetting{
-          .options = std::move(opts), .selectedValue = std::string(selected), .preferredWidth = 240.0F
-      };
-    }
-
     SelectSetting wallpaperSchemeSelect(std::string_view selected) {
       return plainSelect(
           {{"m3-content", "theme.scheme.m3-content"},
@@ -76,33 +58,120 @@ namespace settings::registry {
 
   void addAppearanceSettings(std::vector<SettingEntry>& entries, const Config& cfg, const RegistryEnvironment& env) {
     using i18n::tr;
-    entries.push_back(makeEntry(
-        SettingsSection::Appearance, "theme", tr("settings.schema.appearance.theme-mode.label"),
-        tr("settings.schema.appearance.theme-mode.description"), {"theme", "mode"},
-        asSegmented(enumSelect(kThemeModes, cfg.theme.mode)), "dark light auto colors"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Appearance, "theme", tr("settings.schema.appearance.shell-theme-mode.label"),
-        tr("settings.schema.appearance.shell-theme-mode.description"), {"theme", "shell_mode"},
-        asSegmented(enumSelect(kShellThemeModes, cfg.theme.shellMode)),
-        "dark light auto follow shell apps templates colors"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Appearance, "theme", tr("settings.schema.appearance.palette-source.label"),
-        tr("settings.schema.appearance.palette-source.description"), {"theme", "source"},
-        asSegmented(enumSelect(kPaletteSources, cfg.theme.source)), "palette colors"
-    ));
-    if (cfg.theme.source == PaletteSource::Builtin) {
+    // ── Theme: what the desktop looks like ─────────────────────────────────
+    // The group opens with the current theme, then the choice of theme: where its colours come
+    // from, and the themes of that source as cards. Dark and light follow in their own group, so
+    // "theme" means one thing on this page. The config keys are the same as ever.
+    {
+      const auto modeLabel = [&](ThemeMode mode) {
+        switch (mode) {
+        case ThemeMode::Light:
+          return tr("settings.options.theme.mode.light");
+        case ThemeMode::Auto:
+          return tr("common.states.auto");
+        case ThemeMode::Dark:
+          break;
+        }
+        return tr("settings.options.theme.mode.dark");
+      };
+      std::string name;
+      std::string sourceKey;
+      switch (cfg.theme.source) {
+      case PaletteSource::Builtin:
+        name = cfg.theme.builtinPalette;
+        sourceKey = "built-in";
+        break;
+      case PaletteSource::Wallpaper:
+        for (const auto& option : wallpaperSchemeSelect(cfg.theme.wallpaperScheme).options) {
+          if (option.value == cfg.theme.wallpaperScheme) {
+            name = option.label;
+          }
+        }
+        sourceKey = "wallpaper";
+        break;
+      case PaletteSource::Community:
+        name = cfg.theme.communityPalette;
+        sourceKey = "community";
+        break;
+      case PaletteSource::Custom:
+        name = cfg.theme.customPalette;
+        sourceKey = "custom";
+        break;
+      }
+      if (name.empty()) {
+        name = tr("settings.schema.appearance.theme-current.none");
+      }
       entries.push_back(makeEntry(
-          SettingsSection::Appearance, "theme", tr("settings.schema.appearance.builtin-palette.label"),
-          tr("settings.schema.appearance.builtin-palette.description"), {"theme", "builtin"},
-          builtinPaletteSelect(cfg.theme.builtinPalette, shellThemeMode(cfg.theme)), "builtin palette colors"
+          SettingsSection::Appearance, "theme", tr("settings.schema.appearance.theme-current.label"),
+          tr("settings.schema.appearance.theme-current.description"), {},
+          ThemeSummarySetting{
+              .name = std::move(name),
+              .detail = tr("settings.schema.appearance.theme-current.source." + sourceKey) + " · "
+                  + modeLabel(cfg.theme.mode),
+              .inspectLabel = tr("settings.schema.appearance.theme-current.inspect"),
+              .inspect = {},
+              .templatesLabel = tr("settings.schema.appearance.theme-current.templates"),
+              .openTemplates = {},
+          },
+          "current theme palette colors preview inspector template tokens swatches hex"
+      ));
+    }
+    {
+      // Same values as kPaletteSources, worded as the choice they are.
+      std::vector<SelectOption> sources;
+      std::string selectedSource;
+      for (const auto& option : kPaletteSources) {
+        static constexpr std::pair<PaletteSource, std::string_view> kChoiceKeys[] = {
+            {PaletteSource::Builtin, "settings.options.theme.choice.built-in"},
+            {PaletteSource::Wallpaper, "settings.options.theme.choice.wallpaper"},
+            {PaletteSource::Community, "settings.options.theme.choice.community"},
+            {PaletteSource::Custom, "settings.options.theme.choice.custom"},
+        };
+        std::string label(option.key);
+        for (const auto& [source, key] : kChoiceKeys) {
+          if (source == option.value) {
+            label = tr(key);
+          }
+        }
+        if (option.value == cfg.theme.source) {
+          selectedSource = std::string(option.key);
+        }
+        sources.push_back(SelectOption{std::string(option.key), std::move(label)});
+      }
+      entries.push_back(makeEntry(
+          SettingsSection::Appearance, "theme", tr("settings.schema.appearance.choose-theme.label"),
+          tr("settings.schema.appearance.choose-theme.description"), {"theme", "source"},
+          asSegmented(SelectSetting{.options = std::move(sources), .selectedValue = std::move(selectedSource)}),
+          "theme palette source colors built-in wallpaper community custom"
+      ));
+    }
+    if (cfg.theme.source == PaletteSource::Builtin) {
+      std::vector<SelectOption> themes;
+      for (const auto& palette : noctalia::theme::builtinPalettes()) {
+        themes.push_back(
+            SelectOption{
+                .value = std::string(palette.name),
+                .label = std::string(palette.name),
+                .description = {},
+                .preview = builtinPaletteSwatchPreview(palette, shellThemeMode(cfg.theme)),
+            }
+        );
+      }
+      entries.push_back(makeEntry(
+          SettingsSection::Appearance, "theme", tr("settings.schema.appearance.builtin-themes.label"),
+          tr("settings.schema.appearance.builtin-themes.description"), {"theme", "builtin"},
+          PaletteGridSetting{.options = std::move(themes), .selectedValue = cfg.theme.builtinPalette},
+          "builtin palette colors theme"
       ));
     } else if (cfg.theme.source == PaletteSource::Wallpaper) {
       entries.push_back(makeEntry(
-          SettingsSection::Appearance, "theme", tr("settings.schema.appearance.wallpaper-generation-scheme.label"),
-          tr("settings.schema.appearance.wallpaper-generation-scheme.description"), {"theme", "wallpaper_scheme"},
-          wallpaperSchemeSelect(cfg.theme.wallpaperScheme), "wallpaper palette generator scheme material you m3 colors"
+          SettingsSection::Appearance, "theme", tr("settings.schema.appearance.wallpaper-themes.label"),
+          tr("settings.schema.appearance.wallpaper-themes.description"), {"theme", "wallpaper_scheme"},
+          PaletteGridSetting{
+              .options = wallpaperSchemeSelect(cfg.theme.wallpaperScheme).options,
+              .selectedValue = cfg.theme.wallpaperScheme,
+          },
+          "wallpaper palette generator scheme material you m3 colors"
       ));
       entries.push_back(makeEntry(
           SettingsSection::Appearance, "theme", tr("settings.schema.appearance.terminal-colors.label"),
@@ -149,25 +218,35 @@ namespace settings::registry {
           std::move(customPaletteControl), "custom palette colors"
       ));
     }
+
+    // ── Light and dark ───────────────────────────────────────────────────
     entries.push_back(makeEntry(
-        SettingsSection::Appearance, "theme", tr("settings.schema.appearance.palette-inspector.label"),
-        tr("settings.schema.appearance.palette-inspector.description"), {},
-        ButtonSetting{
-            .label = tr("settings.schema.appearance.palette-inspector.button"),
-            .action = {},
-            .glyph = "color-swatch",
-        },
-        "palette inspector template tokens colors swatches hex terminal ansi"
+        SettingsSection::Appearance, "light-dark", tr("settings.schema.appearance.brightness.label"),
+        tr("settings.schema.appearance.brightness.description"), {"theme", "mode"},
+        asSegmented(enumSelect(kThemeModes, cfg.theme.mode)), "theme mode dark light auto colors brightness"
     ));
+    {
+      SelectSetting shellMode = asSegmented(enumSelect(kShellThemeModes, cfg.theme.shellMode));
+      for (auto& option : shellMode.options) {
+        if (option.value == "follow") {
+          option.label = tr("settings.options.theme.shell-mode.same-as-above");
+        }
+      }
+      entries.push_back(makeEntry(
+          SettingsSection::Appearance, "light-dark", tr("settings.schema.appearance.shell-brightness.label"),
+          tr("settings.schema.appearance.shell-brightness.description"), {"theme", "shell_mode"},
+          std::move(shellMode), "shell theme mode dark light auto follow apps templates colors"
+      ));
+    }
     entries.push_back(makeEntry(
-        SettingsSection::Appearance, "theme", tr("settings.schema.appearance.pure-black-dark.label"),
+        SettingsSection::Appearance, "light-dark", tr("settings.schema.appearance.pure-black-dark.label"),
         tr("settings.schema.appearance.pure-black-dark.description"), {"theme", "pure_black_dark"},
         ToggleSetting{cfg.theme.pureBlackDark}, "oled amoled true black background contrast"
     ));
     entries.push_back(makeEntry(
-        SettingsSection::Appearance, "theme", tr("settings.schema.appearance.sync-color-scheme.label"),
-        tr("settings.schema.appearance.sync-color-scheme.description"), {"theme", "sync_color_scheme"},
-        ToggleSetting{cfg.theme.syncColorScheme}, "gnome gtk portal dark light prefer color scheme apps"
+        SettingsSection::Appearance, "light-dark", tr("settings.schema.appearance.apps-follow.label"),
+        tr("settings.schema.appearance.apps-follow.description"), {"theme", "sync_color_scheme"},
+        ToggleSetting{cfg.theme.syncColorScheme}, "sync color scheme gnome gtk portal dark light prefer apps"
     ));
     {
       SettingControl fontFamilyControl = TextSetting{

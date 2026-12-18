@@ -127,6 +127,12 @@ namespace {
     if (path.size() >= 2 && path[0] == "theme" && (path[1] == "mode" || path[1] == "source")) {
       return true;
     }
+    // The current-theme card names the chosen theme.
+    if (path.size() >= 2 && path[0] == "theme"
+        && (path[1] == "builtin" || path[1] == "wallpaper_scheme" || path[1] == "community_palette"
+            || path[1] == "custom_palette")) {
+      return true;
+    }
     if (path.size() >= 2 && path[0] == "calendar" && path[1] == "account") {
       return true;
     }
@@ -1584,6 +1590,18 @@ void SettingsWindow::refreshSettingsRegistry(const Config& cfg) {
     if (entry.section == settings::SettingsSection::Appearance && entry.path.empty() && entry.group == "theme") {
       if (auto* button = std::get_if<settings::ButtonSetting>(&entry.control)) {
         button->action = [this] { DeferredCall::callLater([this] { openPaletteInspector(); }); };
+      }
+      if (auto* summary = std::get_if<settings::ThemeSummarySetting>(&entry.control)) {
+        summary->inspect = [this] { DeferredCall::callLater([this] { openPaletteInspector(); }); };
+        summary->openTemplates = [this] {
+          DeferredCall::callLater([this] {
+            clearTransientSettingsState();
+            m_searchQuery.clear();
+            m_selectedSection = "templates";
+            m_contentScrollState.offset = 0.0F;
+            requestSceneRebuild();
+          });
+        };
       }
     }
     if (entry.section != settings::SettingsSection::Templates || entry.group != "community") {

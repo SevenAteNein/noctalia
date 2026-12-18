@@ -1218,6 +1218,7 @@
         "launcher": "Launcher",
         "layout": "Layout",
         "lifecycle": "Systemereignisse",
+        "light-dark": "Hell und dunkel",
         "location": "Standort",
         "lock-screen": "Sperrbildschirm",
         "media": "Medien",
@@ -1430,9 +1431,18 @@
         }
       },
       "theme": {
+        "choice": {
+          "built-in": "Integriert",
+          "community": "Community",
+          "custom": "Eigene",
+          "wallpaper": "Aus dem Hintergrundbild"
+        },
         "mode": {
           "dark": "Dunkel",
           "light": "Hell"
+        },
+        "shell-mode": {
+          "same-as-above": "Wie oben"
         },
         "source": {
           "built-in": "Integriert",
@@ -1589,9 +1599,21 @@
           "description": "Färbe Anwendung-Icons in der Shell neu ein, um sie an die aktive Palette anzupassen",
           "label": "App-Icons einfärben"
         },
+        "apps-follow": {
+          "description": "Browser und andere Apps wechseln mit Hell/Dunkel zwischen hell und dunkel",
+          "label": "Apps folgen lassen"
+        },
+        "brightness": {
+          "description": "Dunkel, hell oder je nach Tageszeit, für die Shell und deine Apps",
+          "label": "Hell/Dunkel"
+        },
         "builtin-palette": {
           "description": "Wähle eine Palette aus dem mitgelieferten Katalog",
           "label": "Integrierte Palette"
+        },
+        "builtin-themes": {
+          "description": "Themes, die Noctalia mitbringt",
+          "label": "Integrierte Themes"
         },
         "button-borders": {
           "description": "Zeichne Umrisse um Buttons in der gesamten Shell",
@@ -1600,6 +1622,10 @@
         "card-borders": {
           "description": "Zeichne Umrisse um Abschnittskarten in Panels und dem Einstellungsfenster",
           "label": "Kartenrahmen"
+        },
+        "choose-theme": {
+          "description": "Seine Farben nutzen die Shell und, über Templates, deine Apps",
+          "label": "Theme wählen"
         },
         "community-palette": {
           "description": "Wähle ein Farbschema aus dem Community-Katalog",
@@ -1654,6 +1680,23 @@
           "description": "Setze dunkle Oberflächen auf reines Schwarz, um Banding auf OLED-Panels zu verhindern (nur im dunklen Modus)",
           "label": "Reines Schwarz"
         },
+        "shell-brightness": {
+          "description": "Halte Noctalia selbst hell oder dunkel, unabhängig von der Einstellung oben",
+          "label": "Hell/Dunkel der Shell"
+        },
+        "theme-current": {
+          "description": "So sehen die Shell und deine Apps gerade aus",
+          "inspect": "Farben ansehen",
+          "label": "Aktuelles Theme",
+          "none": "Noch keines gewählt",
+          "source": {
+            "built-in": "Integriertes Theme",
+            "community": "Community-Theme",
+            "custom": "Eigenes Theme",
+            "wallpaper": "Aus dem Hintergrundbild"
+          },
+          "templates": "Templates…"
+        },
         "theme-mode": {
           "description": "Wähle dunkel oder hell bzw. automatisch abhängig von der Tageszeit; gilt über Templates auch für Apps",
           "label": "Theme-Modus"
@@ -1665,6 +1708,10 @@
         "wallpaper-generation-scheme": {
           "description": "Lege fest, wie aus den Hintergrundbildfarben eine Farbpalette erzeugt wird",
           "label": "Hintergrundbild-Generierungsschema"
+        },
+        "wallpaper-themes": {
+          "description": "Wie aus den Farben des Hintergrundbilds ein Theme wird; es wechselt mit dem Bild",
+          "label": "Farbschema"
         }
       },
       "backdrop": {
