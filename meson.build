@@ -1386,6 +1386,7 @@ if build_tests
     'wallpaper_panel_tabs',
     'wallpaper_scan_symlink',
     'wallpaper_shuffle_state',
+    'wallpaper_widget',
     'wayland_toplevels_identity',
     'widget_action',
     'widget_definition',

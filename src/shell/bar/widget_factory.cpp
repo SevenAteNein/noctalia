@@ -356,10 +356,10 @@ std::unique_ptr<Widget> WidgetFactory::create(
                 volumeWidgetDefinition().resolve(context.config, context.settingContext)
             );
           }},
-      {"wallpaper", [](const WidgetFactory&, const BuiltinWidgetContext& context) {
+      {"wallpaper", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {
             return createWidget<WallpaperWidget>(
-                context.contentScale, context.output,
-                wallpaperWidgetDefinition().resolve(context.config, context.settingContext)
+                context.contentScale, context.output, &f.m_configService, &f.m_platform, f.m_renderContext,
+                context.barPosition, wallpaperWidgetDefinition().resolve(context.config, context.settingContext)
             );
           }},
       {"weather", [](const WidgetFactory& f, const BuiltinWidgetContext& context) {

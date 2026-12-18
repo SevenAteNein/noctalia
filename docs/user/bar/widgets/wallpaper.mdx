@@ -1,19 +1,31 @@
 ---
 title: wallpaper
-description: Opens the wallpaper picker panel from the bar.
+description: Opens the wallpaper picker panel from the bar, with a menu for its tabs and your own actions.
 sidebar:
   order: 30
 ---
 
-Shows a glyph and opens the wallpaper picker panel on click.
+Shows a glyph and opens the wallpaper picker panel on click. Hovering names the current wallpaper on that monitor; for a Steam Workshop item (as set by the W Engine plugin) it shows the item's title.
+
+Right-click opens a menu: **Wallpapers** (the picker's grid), one entry per plugin tab of the picker ([`wallpaper.panel_tabs`](/noctalia/desktop/wallpaper/#plugin-tabs)), then your own `menu_items`.
 
 | Setting                 | Type   | Default                | Description                                                                         |
 | ----------------------- | ------ | ---------------------- | ----------------------------------------------------------------------------------- |
 | `glyph`                 | string | `"wallpaper-selector"` | Bar glyph name: Noctalia alias, Tabler icon name, or `U+` / `0x` codepoint          |
 | `custom_image`          | string | `""`                   | Path to a custom image displayed instead of the glyph. Leave empty to use the glyph |
 | `custom_image_colorize` | bool   | `false`                | When `true`, tint the custom image with the widget icon color                       |
+| `menu_items`            | table  | `{}`                   | Extra menu entries: label = action, using the same actions as gesture bindings      |
 
 ```toml
 [widget.wallpaper]
 glyph = "photo"
 ```
+
+```toml
+# Animated GIFs through the Awwwall plugin, and a random wallpaper, in the right-click menu
+[widget.wallpaper.menu_items]
+"Animated GIFs (awww)" = "plugin 0lucasmatheus/awwwall:mirror all toggle"
+"Random wallpaper"     = "wallpaper-random"
+```
+
+Menu entries are sorted by label.

@@ -1022,19 +1022,22 @@ void WallpaperPanel::onPanelCardOpacityChanged(float opacity) {
 
 void WallpaperPanel::onOpen(std::string_view context) {
   m_open = true;
-  // `panel-open wallpaper <plugin panel id>` opens on that plugin's tab.
+  // `panel-open wallpaper <plugin panel id>` opens on that plugin's tab, `... grid` on the grid.
+  if (context == "grid") {
+    m_activeTab = 0;
+  }
   for (std::size_t i = 0; i < m_pluginTabs.size(); ++i) {
     if (!context.empty() && m_pluginTabs[i].id == context) {
       m_activeTab = i + 1;
-      if (m_tabBar != nullptr) {
-        m_tabBar->setSelectedIndexSilently(m_activeTab);
-      }
     }
+  }
+  if (m_tabBar != nullptr) {
+    m_tabBar->setSelectedIndexSilently(m_activeTab);
   }
   if (m_activeTab > 0) {
     ensurePluginTabContent(m_activeTab - 1);
-    syncTabVisibility();
   }
+  syncTabVisibility();
   m_filterQuery.clear();
   m_pendingFilterQuery.clear();
   m_filterDebounceTimer.stop();

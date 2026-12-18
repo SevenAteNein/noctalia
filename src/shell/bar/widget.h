@@ -180,6 +180,9 @@ protected:
   }
   // Runs the action bound to `gesture`, if any. Returns whether it was handled.
   bool dispatchGesture(noctalia::bar::Gesture gesture);
+  // Runs `action` as a gesture binding would (panel verbs anchor at this widget); for actions a
+  // widget offers itself, such as menu entries. Returns whether it was handled.
+  bool runAction(const noctalia::bar::WidgetAction& action, std::string_view origin);
   // Called just before a bound action runs, so a widget can snapshot state for an optimistic
   // update. Match on `action` when the update only makes sense for one verb.
   virtual void onGestureDispatch(noctalia::bar::Gesture gesture, const noctalia::bar::WidgetAction& action) {

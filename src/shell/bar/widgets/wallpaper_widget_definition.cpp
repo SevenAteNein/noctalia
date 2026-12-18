@@ -7,7 +7,11 @@ const noctalia::bar::WidgetDefinition<WallpaperWidget::Options>& wallpaperWidget
 
   static const noctalia::bar::WidgetDefinition<Options> definition{
       .type = "wallpaper",
-      .fields = noctalia::bar::glyphButtonFields<Options>(),
+      .fields = noctalia::bar::glyphButtonFields<Options>(
+          noctalia::bar::field<&Options::menuItems>({
+              .key = "menu_items",
+          })
+      ),
       .glyph = [](const Options& options) { return options.glyph; },
   };
   return definition;

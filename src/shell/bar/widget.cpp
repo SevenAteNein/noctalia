@@ -481,19 +481,20 @@ bool Widget::dispatchGesture(noctalia::bar::Gesture gesture) {
   }
 
   onGestureDispatch(gesture, *action);
+  return runAction(*action, std::format("actions.{}", gestureConfigKey(gesture)));
+}
 
+bool Widget::runAction(const noctalia::bar::WidgetAction& action, std::string_view origin) {
   // Panel actions re-enter through the bar's panel callback so the panel anchors at this widget
   // rather than at the compositor's focused output.
-  if (action->kind == noctalia::bar::WidgetAction::Kind::Ipc && noctalia::bar::isAnchoredPanelVerb(action->verb)) {
-    const auto args = noctalia::bar::parsePanelVerbArgs(action->args);
+  if (action.kind == noctalia::bar::WidgetAction::Kind::Ipc && noctalia::bar::isAnchoredPanelVerb(action.verb)) {
+    const auto args = noctalia::bar::parsePanelVerbArgs(action.args);
     if (args.panelId.empty()) {
-      kLog.error(
-          "widget.{}.actions.{}: \"{}\" needs a panel id", m_configName, gestureConfigKey(gesture), action->verb
-      );
+      kLog.error("widget.{}.{}: \"{}\" needs a panel id", m_configName, origin, action.verb);
       return false;
     }
     const auto activation =
-        action->verb == "panel-open" ? Widget::PanelActivation::Open : Widget::PanelActivation::Toggle;
+        action.verb == "panel-open" ? Widget::PanelActivation::Open : Widget::PanelActivation::Toggle;
     requestPanelToggle(args.panelId, args.panelContext, std::nullopt, std::nullopt, activation);
     return true;
   }
@@ -503,5 +504,5 @@ bool Widget::dispatchGesture(noctalia::bar::Gesture gesture) {
   }
 
   // The dispatcher reports the command and the failure itself.
-  return m_actionDispatcher->run(*action, m_actionContext);
+  return m_actionDispatcher->run(action, m_actionContext);
 }

@@ -112,6 +112,11 @@
       "overlay-alloc-failed": "Could not display the screenshot overlay (GPU out of video memory?)",
       "region": "Select region"
     },
+    "wallpaper": {
+      "menu-wallpapers": "Wallpapers",
+      "tooltip": "Wallpaper: {name}",
+      "tooltip-default": "Wallpaper selector"
+    },
     "widgets": {
       "active-window": {
         "no-active-window": "No active window"
@@ -5011,6 +5016,10 @@
         "max-length": {
           "description": "Maximum widget length in pixels",
           "label": "Max Length"
+        },
+        "menu-items": {
+          "description": "Extra right-click menu entries: a label and the action it runs, like a gesture action (for example a plugin command)",
+          "label": "Menu Entries"
         },
         "mic-filter-regex": {
           "description": "Regular expression for microphone app names to ignore",

@@ -34,6 +34,11 @@
       "overlay-alloc-failed": "Screenshot-Overlay konnte nicht angezeigt werden (GPU hat keinen Videospeicher mehr?)",
       "region": "Bereich auswählen"
     },
+    "wallpaper": {
+      "menu-wallpapers": "Hintergrundbilder",
+      "tooltip": "Hintergrundbild: {name}",
+      "tooltip-default": "Hintergrundbild-Auswahl"
+    },
     "widgets": {
       "active-window": {
         "no-active-window": "Kein aktives Fenster"
@@ -3660,6 +3665,10 @@
         "max-length": {
           "description": "Maximale Widget-Länge in Pixeln",
           "label": "Maximale Länge"
+        },
+        "menu-items": {
+          "description": "Weitere Einträge im Rechtsklick-Menü: eine Beschriftung und die Aktion, die sie ausführt, wie bei Gesten-Aktionen (zum Beispiel ein Plugin-Befehl)",
+          "label": "Menüeinträge"
         },
         "mic-filter-regex": {
           "description": "Regulärer Ausdruck für Mikrofon-App-Namen, die ignoriert werden sollen",
