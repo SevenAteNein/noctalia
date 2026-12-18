@@ -1785,6 +1785,10 @@
           "description": "Standard-Schriftstärke für Widget-Beschriftungen auf dieser Leiste",
           "label": "Schriftstärke"
         },
+        "hidden-widgets": {
+          "description": "Widgets, die auf der Leiste dieses Monitors fehlen: Einträge der Bereiche oder Widget-Typen",
+          "label": "Ausgeblendete Widgets"
+        },
         "hover-highlight": {
           "description": "Färbe das Widget unter dem Mauszeiger dezent mit seiner eigenen Vordergrundfarbe ein",
           "label": "Hover-Hervorhebung"
@@ -1820,6 +1824,10 @@
         "thickness": {
           "description": "Leistendicke in Pixeln",
           "label": "Dicke"
+        },
+        "visible-widgets": {
+          "description": "Wenn gesetzt, zeigt die Leiste dieses Monitors nur diese Einträge oder Widget-Typen, in der Reihenfolge der Leiste",
+          "label": "Nur diese Widgets"
         },
         "widget-capsules": {
           "description": "Umschließe Widgets mit Kapselhintergründen",

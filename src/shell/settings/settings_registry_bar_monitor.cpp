@@ -9,6 +9,7 @@
 #include "shell/settings/settings_registry_common.h"
 #include "ui/palette.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -393,6 +394,51 @@ namespace settings::registry {
             tr("settings.schema.bar.end-widgets.description"), monitorPath("end"),
             ListSetting{.items = ovr.endWidgets.value_or(bar.endWidgets)}, "right"
         ));
+        {
+          // Offer every widget this monitor's lanes hold, capsule group members included, so the
+          // filters can only name something that is on the bar.
+          std::vector<SelectOption> laneWidgets;
+          const auto addLaneWidget = [&laneWidgets](const std::string& name) {
+            if (std::ranges::none_of(laneWidgets, [&name](const SelectOption& o) { return o.value == name; })) {
+              laneWidgets.push_back(SelectOption{.value = name, .label = name});
+            }
+          };
+          const auto& groups = ovr.widgetCapsuleGroups.has_value() ? *ovr.widgetCapsuleGroups : bar.widgetCapsuleGroups;
+          const auto effective = [](const std::optional<std::vector<std::string>>& monitorLane,
+                                    const std::vector<std::string>& barLane) -> const std::vector<std::string>& {
+            return monitorLane.has_value() ? *monitorLane : barLane;
+          };
+          for (const auto* lane :
+               {&effective(ovr.startWidgets, bar.startWidgets), &effective(ovr.centerWidgets, bar.centerWidgets),
+                &effective(ovr.endWidgets, bar.endWidgets)}) {
+            for (const auto& entry : *lane) {
+              if (!isCapsuleGroupToken(entry)) {
+                addLaneWidget(entry);
+                continue;
+              }
+              const std::string id = capsuleGroupTokenId(entry);
+              for (const auto& group : groups) {
+                if (group.id == id) {
+                  for (const auto& member : group.members) {
+                    addLaneWidget(member);
+                  }
+                }
+              }
+            }
+          }
+          entries.push_back(makeEntry(
+              section, "widget-list", tr("settings.schema.bar.visible-widgets.label"),
+              tr("settings.schema.bar.visible-widgets.description"), monitorPath("visible_widgets"),
+              ListSetting{.items = ovr.visibleWidgets.value_or(bar.visibleWidgets), .suggestedOptions = laneWidgets},
+              "show only filter monitor"
+          ));
+          entries.push_back(makeEntry(
+              section, "widget-list", tr("settings.schema.bar.hidden-widgets.label"),
+              tr("settings.schema.bar.hidden-widgets.description"), monitorPath("hidden_widgets"),
+              ListSetting{.items = ovr.hiddenWidgets.value_or(bar.hiddenWidgets), .suggestedOptions = laneWidgets},
+              "hide filter monitor"
+          ));
+        }
         {
           std::vector<std::string> clickThroughPath = root;
           clickThroughPath.emplace_back("dead_zone");

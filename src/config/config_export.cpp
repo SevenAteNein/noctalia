@@ -236,6 +236,12 @@ namespace config_export {
       if (ovr.endWidgets) {
         resolved.endWidgets = *ovr.endWidgets;
       }
+      if (ovr.hiddenWidgets) {
+        resolved.hiddenWidgets = *ovr.hiddenWidgets;
+      }
+      if (ovr.visibleWidgets) {
+        resolved.visibleWidgets = *ovr.visibleWidgets;
+      }
       if (ovr.scale) {
         resolved.scale = *ovr.scale;
       }

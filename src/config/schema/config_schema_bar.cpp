@@ -157,6 +157,30 @@ namespace noctalia::config::schema {
       };
       return s;
     }
+
+    // The per-monitor widget filters: written only when set, so a config without them exports as before.
+    Field<BarConfig>
+    omittedWhenEmptyStringVectorField(std::vector<std::string> BarConfig::* member, std::string_view key) {
+      return custom<BarConfig>(
+          key,
+          [member, key](const toml::table& tbl, BarConfig& out, std::string_view parentPath, Diagnostics& diag) {
+            if (const auto* arr = tbl[key].as_array()) {
+              out.*member = readStringArray(*arr, joinPath(parentPath, key), diag);
+            } else {
+              warnWrongType(tbl, key, parentPath, diag, "an array of strings");
+            }
+          },
+          [member, key](toml::table& tbl, const BarConfig& in) {
+            if (!(in.*member).empty()) {
+              toml::array arr;
+              for (const auto& v : in.*member) {
+                arr.push_back(v);
+              }
+              tbl.insert_or_assign(key, std::move(arr));
+            }
+          }
+      );
+    }
   } // namespace
 
   const Schema<BarConfig>& barFieldsSchema() {
@@ -196,6 +220,8 @@ namespace noctalia::config::schema {
         field(&BarConfig::startWidgets, "start"),
         field(&BarConfig::centerWidgets, "center"),
         field(&BarConfig::endWidgets, "end"),
+        omittedWhenEmptyStringVectorField(&BarConfig::hiddenWidgets, "hidden_widgets"),
+        omittedWhenEmptyStringVectorField(&BarConfig::visibleWidgets, "visible_widgets"),
         field(&BarConfig::widgetCapsuleDefault, "capsule"),
         colorField(&BarConfig::widgetCapsuleFill, "capsule_fill"),
         optionalColorField(&BarConfig::widgetCapsuleForeground, "capsule_foreground"),
@@ -275,6 +301,8 @@ namespace noctalia::config::schema {
         optionalStringVectorField(&BarMonitorOverride::startWidgets, "start"),
         optionalStringVectorField(&BarMonitorOverride::centerWidgets, "center"),
         optionalStringVectorField(&BarMonitorOverride::endWidgets, "end"),
+        optionalStringVectorField(&BarMonitorOverride::hiddenWidgets, "hidden_widgets"),
+        optionalStringVectorField(&BarMonitorOverride::visibleWidgets, "visible_widgets"),
         optionalBoolField(&BarMonitorOverride::widgetCapsuleDefault, "capsule"),
         optionalColorField(&BarMonitorOverride::widgetCapsuleFill, "capsule_fill"),
         optionalColorField(&BarMonitorOverride::widgetCapsuleForeground, "capsule_foreground"),

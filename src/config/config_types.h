@@ -141,6 +141,8 @@ struct BarMonitorOverride {
   std::optional<std::vector<std::string>> startWidgets;
   std::optional<std::vector<std::string>> centerWidgets;
   std::optional<std::vector<std::string>> endWidgets;
+  std::optional<std::vector<std::string>> hiddenWidgets;  // see BarConfig::hiddenWidgets
+  std::optional<std::vector<std::string>> visibleWidgets; // see BarConfig::visibleWidgets
   std::optional<bool> widgetCapsuleDefault;
   std::optional<ColorSpec> widgetCapsuleFill;
   bool widgetCapsuleBorderSpecified = false;
@@ -227,6 +229,12 @@ struct BarConfig {
   std::vector<std::string> endWidgets = {"media",   "tray",           "notifications", "clipboard",
                                          "network", "bluetooth",      "volume",        "brightness",
                                          "battery", "control-center", "session"};
+  // Filters over the three lanes, meant mostly for monitor overrides: a lane entry is left off the bar when
+  // it, or its widget type, is in hiddenWidgets, and, when visibleWidgets is non-empty, unless it is listed
+  // there. The lanes keep their order, so a monitor can drop widgets without restating the bar's lists and
+  // still follows later changes to them. See barShowsWidget().
+  std::vector<std::string> hiddenWidgets;
+  std::vector<std::string> visibleWidgets;
   // When true, widgets on this bar use a capsule unless `[widget.*] capsule = false`.
   bool widgetCapsuleDefault = false;
   ColorSpec widgetCapsuleFill = colorSpecFromRole(ColorRole::SurfaceContainer);
@@ -508,6 +516,11 @@ float resolveWidgetFontScale(float barFontScale, const WidgetConfig* widget, std
 // Shared output selector matching used by monitor-scoped config and IPC selectors.
 // Matches connector name exactly, or a word-boundary token within output description.
 bool outputMatchesSelector(const std::string& match, const WaylandOutput& output);
+
+// Whether a lane entry shows on `bar` under its hidden_widgets / visible_widgets filters. `entry` is the
+// lane entry (or capsule group member) as written, `type` its widget type ([widget.<entry>].type, or the
+// entry itself for a built-in); a filter names either one.
+bool barShowsWidget(const BarConfig& bar, std::string_view entry, std::string_view type);
 
 enum class WallpaperFillMode : std::uint8_t {
   Center = 0,

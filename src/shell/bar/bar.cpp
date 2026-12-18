@@ -2616,6 +2616,9 @@ void Bar::populateWidgets(BarInstance& instance) {
     }
     const std::string_view widgetType =
         wcPtr != nullptr && !wcPtr->type.empty() ? std::string_view(wcPtr->type) : std::string_view(name);
+    if (!barShowsWidget(instance.barConfig, name, widgetType)) {
+      return;
+    }
     const CommonWidgetOptions options =
         resolveCommonWidgetOptions(instance.barConfig, wcPtr, widgetType, instance.barConfig.scale);
     if (!options.enabled) {

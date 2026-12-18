@@ -503,6 +503,16 @@ WidgetBarCapsuleSpec capsuleSpecFromGroup(const BarConfig& bar, const BarCapsule
 
 bool isCapsuleGroupToken(std::string_view laneEntry) { return laneEntry.starts_with(kCapsuleGroupTokenPrefix); }
 
+bool barShowsWidget(const BarConfig& bar, std::string_view entry, std::string_view type) {
+  const auto listed = [entry, type](const std::vector<std::string>& names) {
+    return std::ranges::any_of(names, [entry, type](const std::string& name) { return name == entry || name == type; });
+  };
+  if (!bar.visibleWidgets.empty() && !listed(bar.visibleWidgets)) {
+    return false;
+  }
+  return !listed(bar.hiddenWidgets);
+}
+
 std::string capsuleGroupTokenId(std::string_view laneEntry) {
   if (!isCapsuleGroupToken(laneEntry)) {
     return {};

@@ -208,6 +208,29 @@ end                = ["volume", "clock"]
 - Use a per-monitor `panel_overlap` on mixed fractional-scale setups, since the right value depends on the output scale.
 - For a per-monitor `font_scale` in Settings, select the monitor nested under the bar.
 
+### Showing or hiding widgets per monitor
+
+`start`, `center` and `end` replace a lane outright. To keep the bar's lanes and only leave widgets out on one monitor, use the filters instead; the monitor then still follows later changes to the bar's lists:
+
+```toml
+# The side monitor shows only the clocks, in the bar's order
+[bar.default.monitor."DP-3"]
+visible_widgets = ["clock", "date"]
+
+# The laptop panel shows everything but the tray and the media widget
+[bar.default.monitor."eDP-1"]
+hidden_widgets = ["tray", "media"]
+```
+
+| Key               | Type     | Default | Description                                                                                         |
+| ----------------- | -------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `hidden_widgets`  | string[] | `[]`    | Lane entries left off the bar.                                                                      |
+| `visible_widgets` | string[] | `[]`    | When not empty, only these lane entries show; empty shows them all. `hidden_widgets` still applies. |
+
+- A name matches a lane entry as written (`"date"` for `[widget.date]`) or its widget type (`"clock"` matches every clock instance; a plugin widget's type is its `author/plugin:entry` id).
+- Capsule group members are matched one by one.
+- Both keys also work directly under `[bar.<name>]`, but they are meant for monitor overrides. In Settings they sit under the monitor, next to its widget lists.
+
 ---
 
 ## Auto-hide
