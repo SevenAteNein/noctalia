@@ -3946,6 +3946,10 @@
           "description": "Open the wallpaper picker panel",
           "label": "Wallpaper Panel"
         },
+        "panel-tabs": {
+          "description": "Plugin panels shown as tabs of the wallpaper selector, after its own grid",
+          "label": "Selector Tabs"
+        },
         "per-monitor-directories": {
           "description": "Use separate wallpaper folders for each monitor",
           "label": "Per-Monitor Directories"
@@ -5578,6 +5582,7 @@
       "sort-name-asc": "Sort by name (A-Z)",
       "sort-name-desc": "Sort by name (Z-A)",
       "sort-random": "Sort by random (shuffle)",
+      "tab-wallpapers": "Wallpapers",
       "title": "Wallpaper",
       "unfavorite-current": "Remove current wallpaper from favorites"
     }

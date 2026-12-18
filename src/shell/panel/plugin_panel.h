@@ -93,6 +93,10 @@ public:
   // Repeats are delivered only to plugins declaring the matching API level.
   bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat) override;
 
+  // Hosts this panel's content inside another registered panel (a wallpaper selector tab):
+  // redraws, closing and popups then go through that panel's id instead of the entry id.
+  void setHostPanelId(std::string panelId) { m_hostPanelId = std::move(panelId); }
+
   // PluginIpcEndpoint
   std::string_view ipcEntryId() const override { return m_entryId; }
   std::string_view ipcOutputName() const override { return {}; }
@@ -115,8 +119,11 @@ private:
   void setupScriptWatch();
   void teardownScriptWatch();
   void reloadScript();
+  // The PanelManager id this panel is shown under: the host's when embedded, else the entry id.
+  const std::string& managerPanelId() const noexcept { return m_hostPanelId.empty() ? m_entryId : m_hostPanelId; }
 
   std::string m_entryId; // "author/plugin:entry"
+  std::string m_hostPanelId;
   std::filesystem::path m_sourcePath;
   std::filesystem::path m_pluginDir;
   scripting::ScriptApiContext& m_scriptApi;

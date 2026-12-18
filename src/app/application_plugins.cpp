@@ -9,6 +9,8 @@
 #include "scripting/plugin_runtime_context.h"
 #include "shell/launcher/launcher_panel.h"
 #include "shell/panel/plugin_panel.h"
+#include "shell/wallpaper/panel/wallpaper_panel.h"
+#include "shell/wallpaper/panel/wallpaper_panel_tabs.h"
 
 namespace {
   constexpr Logger kLog("dmenu");
@@ -83,6 +85,45 @@ void Application::reloadDmenuProviders() {
   }
 }
 
+std::unique_ptr<PluginPanel> Application::makePluginPanel(const scripting::ResolvedPluginEntry& resolved) {
+  const auto& pluginSettings = m_configService.config().plugins.pluginSettings;
+  static const std::unordered_map<std::string, WidgetSettingValue> kNoOverrides;
+
+  // Panels are singletons: plugin_settings holds both plugin-level and entry-level keys.
+  const auto psIt = pluginSettings.find(resolved.manifest->id);
+  const auto& overrides = psIt != pluginSettings.end() ? psIt->second : kNoOverrides;
+  auto seeded = scripting::seedEntrySettings(*resolved.entry, overrides);
+  scripting::mergePluginSettings(*resolved.manifest, overrides, seeded);
+  const auto shellConfig = scripting::resolvePluginPanelShellConfig(*resolved.entry, seeded);
+
+  return std::make_unique<PluginPanel>(
+      scripting::PluginRuntimeContext{
+          .entryId = resolved.fullId(),
+          .sourcePath = resolved.sourcePath,
+          .pluginDir = resolved.pluginDir,
+          .settings = std::move(seeded),
+          .scriptApi = m_scriptApi,
+          .fileWatcher = &m_fileWatcher,
+          .httpClient = &m_httpClient,
+          .clipboard = &m_clipboardService,
+      },
+      PluginPanelOptions{
+          .width = resolved.entry->panelWidth,
+          .height = resolved.entry->panelHeight,
+          .widthFill = resolved.entry->panelWidthFill,
+          .heightFill = resolved.entry->panelHeightFill,
+          .heightContent = resolved.entry->panelHeightContent,
+          .maxHeight = resolved.entry->panelMaxHeight,
+          .dismissOnOutsideClick = resolved.entry->panelDismissOnOutsideClick,
+          .keyboardFocus = resolved.entry->panelKeyboardFocus,
+          .persistent = resolved.entry->panelPersistent,
+          .captureKeys = resolved.entry->panelCaptureKeys,
+          .pluginApiVersion = resolved.manifest->pluginApiVersion,
+          .shellConfig = shellConfig,
+      }
+  );
+}
+
 void Application::reloadPluginPanels() {
   // Retire the previously registered plugin panels (closing any that are open),
   // then register the current enabled set under their canonical full ids.
@@ -92,52 +133,44 @@ void Application::reloadPluginPanels() {
   m_pluginPanelIds.clear();
 
   auto& registry = scripting::PluginRegistry::instance();
-  const auto& pluginSettings = m_configService.config().plugins.pluginSettings;
-  static const std::unordered_map<std::string, WidgetSettingValue> kNoOverrides;
-
   for (const auto& resolved : registry.entriesOfKind(scripting::PluginEntryKind::Panel)) {
     if (resolved.entry == nullptr || resolved.manifest == nullptr) {
       continue;
     }
-    // Panels are singletons: plugin_settings holds both plugin-level and entry-level keys.
-    const auto psIt = pluginSettings.find(resolved.manifest->id);
-    const auto& overrides = psIt != pluginSettings.end() ? psIt->second : kNoOverrides;
-    auto seeded = scripting::seedEntrySettings(*resolved.entry, overrides);
-    scripting::mergePluginSettings(*resolved.manifest, overrides, seeded);
-    const auto shellConfig = scripting::resolvePluginPanelShellConfig(*resolved.entry, seeded);
-
     std::string fullId = resolved.fullId();
-    m_panelManager.registerPanel(
-        fullId,
-        std::make_unique<PluginPanel>(
-            scripting::PluginRuntimeContext{
-                .entryId = fullId,
-                .sourcePath = resolved.sourcePath,
-                .pluginDir = resolved.pluginDir,
-                .settings = std::move(seeded),
-                .scriptApi = m_scriptApi,
-                .fileWatcher = &m_fileWatcher,
-                .httpClient = &m_httpClient,
-                .clipboard = &m_clipboardService,
-            },
-            PluginPanelOptions{
-                .width = resolved.entry->panelWidth,
-                .height = resolved.entry->panelHeight,
-                .widthFill = resolved.entry->panelWidthFill,
-                .heightFill = resolved.entry->panelHeightFill,
-                .heightContent = resolved.entry->panelHeightContent,
-                .maxHeight = resolved.entry->panelMaxHeight,
-                .dismissOnOutsideClick = resolved.entry->panelDismissOnOutsideClick,
-                .keyboardFocus = resolved.entry->panelKeyboardFocus,
-                .persistent = resolved.entry->panelPersistent,
-                .captureKeys = resolved.entry->panelCaptureKeys,
-                .pluginApiVersion = resolved.manifest->pluginApiVersion,
-                .shellConfig = shellConfig,
-            }
-        )
-    );
+    m_panelManager.registerPanel(fullId, makePluginPanel(resolved));
     m_pluginPanelIds.push_back(std::move(fullId));
   }
+  reloadWallpaperPanelTabs();
+}
+
+void Application::reloadWallpaperPanelTabs() {
+  if (m_wallpaperPanel == nullptr) {
+    return;
+  }
+  m_wallpaperPanelTabsConfig = m_configService.config().wallpaper.panelTabs;
+
+  auto& registry = scripting::PluginRegistry::instance();
+  std::vector<std::string> available;
+  for (const auto& resolved : registry.entriesOfKind(scripting::PluginEntryKind::Panel)) {
+    if (resolved.entry != nullptr && resolved.manifest != nullptr) {
+      available.push_back(resolved.fullId());
+    }
+  }
+
+  // A second instance of each plugin panel, shown inside the selector; the registered one keeps
+  // serving `panel-toggle <id>` on its own.
+  std::vector<WallpaperPanelTab> tabs;
+  for (const auto& id : resolveWallpaperPanelTabs(m_wallpaperPanelTabsConfig, available)) {
+    const auto resolved = registry.resolve(id);
+    if (!resolved.has_value() || resolved->entry == nullptr || resolved->manifest == nullptr) {
+      continue;
+    }
+    auto panel = makePluginPanel(*resolved);
+    panel->setHostPanelId("wallpaper");
+    tabs.push_back(WallpaperPanelTab{.id = id, .label = resolved->manifest->name, .panel = std::move(panel)});
+  }
+  m_wallpaperPanel->setPluginTabs(std::move(tabs));
 }
 
 void Application::reloadPluginLayers() {

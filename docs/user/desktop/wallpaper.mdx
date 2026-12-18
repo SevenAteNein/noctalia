@@ -167,6 +167,22 @@ builtin_palette = "Noctalia"
 - Starring an image saves only its path, unless it is the current wallpaper on the selected monitor: then the active `theme_mode`, `palette_source`, and palette are saved too.
 - Clicking a favorite applies its stored theme settings; a favorite without `theme_mode` or `palette_source` leaves those unchanged.
 
+## Plugin tabs
+
+Plugin panels that deal with wallpapers can join the wallpaper selector as tabs, after its own grid. List their full entry ids, in the order the tabs should appear:
+
+```toml
+[wallpaper]
+panel_tabs = ["tadomika_ari/w-engine:w-engine-panel", "noctalia/wallpaper_depth:manager"]
+```
+
+- Each tab shows the plugin panel itself, under the plugin's name; the panel works there as it does on its own, and `panel-toggle <id>` still opens it alone.
+- An id that names no enabled plugin panel is skipped, so a tab disappears with its plugin and returns when it is enabled again.
+- `noctalia msg panel-open wallpaper <id>` opens the selector on that tab.
+- In Settings: **Wallpaper → General → Selector Tabs**.
+
+---
+
 ## Backdrop
 
 The backdrop renders a blurred, tinted copy of the wallpaper as a layer-shell surface for compositor overview modes, such as niri's overview. It is disabled by default.

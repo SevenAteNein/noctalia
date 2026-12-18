@@ -156,6 +156,26 @@ namespace noctalia::config::schema {
             [](WallpaperMonitorOverride& o, std::string_view name) { o.match = std::string(name); },
             [](const WallpaperMonitorOverride& o) { return o.match; }
         ),
+        // Written only when set, so a config without plugin tabs exports as before.
+        custom<WallpaperConfig>(
+            "panel_tabs",
+            [](const toml::table& tbl, WallpaperConfig& out, std::string_view parentPath, Diagnostics& diag) {
+              if (const auto* arr = tbl["panel_tabs"].as_array()) {
+                out.panelTabs = readStringArray(*arr, joinPath(parentPath, "panel_tabs"), diag);
+              } else {
+                warnWrongType(tbl, "panel_tabs", parentPath, diag, "an array of strings");
+              }
+            },
+            [](toml::table& tbl, const WallpaperConfig& in) {
+              if (!in.panelTabs.empty()) {
+                toml::array arr;
+                for (const auto& id : in.panelTabs) {
+                  arr.push_back(id);
+                }
+                tbl.insert_or_assign("panel_tabs", std::move(arr));
+              }
+            }
+        ),
     };
     return s;
   }

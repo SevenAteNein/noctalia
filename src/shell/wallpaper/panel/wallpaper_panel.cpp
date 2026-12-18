@@ -431,10 +431,22 @@ PanelPlacement WallpaperPanel::panelPlacement() const noexcept {
 void WallpaperPanel::create() {
   const float scale = contentScale();
 
+  // No scene of the previous open is left now, so replaced plugin tabs can go.
+  m_retiredPluginTabs.clear();
+  if (m_pendingPluginTabs.has_value()) {
+    m_pluginTabs = std::move(*m_pendingPluginTabs);
+    m_pendingPluginTabs.reset();
+  }
+  m_pluginTabRoots.assign(m_pluginTabs.size(), nullptr);
+  if (m_activeTab > m_pluginTabs.size()) {
+    m_activeTab = 0;
+  }
+
   auto root = ui::column({
-      .out = &m_rootLayout,
+      .out = &m_wallpaperBody,
       .align = FlexAlign::Stretch,
       .gap = Style::spaceSm * scale,
+      .flexGrow = 1.0F,
   });
 
   auto toolbar = ui::row({
@@ -879,10 +891,45 @@ void WallpaperPanel::create() {
       )
   );
 
-  setRoot(std::move(root));
+  // Tabs: the wallpaper grid above, then each plugin panel of `wallpaper.panel_tabs`. A plugin
+  // tab's content is that plugin panel's own tree, created the first time the tab is shown.
+  auto layout = ui::column({
+      .out = &m_rootLayout,
+      .align = FlexAlign::Stretch,
+      .gap = Style::spaceSm * scale,
+  });
+  if (!m_pluginTabs.empty()) {
+    std::vector<ui::SegmentedOption> tabOptions;
+    tabOptions.push_back({.label = i18n::tr("wallpaper.panel.tab-wallpapers")});
+    for (const auto& tab : m_pluginTabs) {
+      tabOptions.push_back({.label = tab.label});
+    }
+    layout->addChild(
+        ui::row(
+            {
+                .out = &m_tabRow,
+                .align = FlexAlign::Center,
+                .fillWidth = true,
+            },
+            ui::segmented({
+                .out = &m_tabBar,
+                .options = std::move(tabOptions),
+                .selectedIndex = m_activeTab,
+                .scale = scale,
+                .compact = true,
+                .surfaceOpacity = panelCardOpacity(),
+                .onChange = [this](std::size_t index) { selectTab(index); },
+            })
+        )
+    );
+  }
+  layout->addChild(std::move(root));
+
+  setRoot(std::move(layout));
   if (m_animations != nullptr) {
     this->root()->setAnimationManager(m_animations);
   }
+  syncTabVisibility();
 
   if (m_thumbnails != nullptr) {
     m_thumbnailPendingSub = m_thumbnails->subscribePendingUpload([this] {
@@ -923,12 +970,23 @@ void WallpaperPanel::doLayout(Renderer& renderer, float width, float height) {
 
   m_rootLayout->setSize(width, height);
   m_rootLayout->layout(renderer);
+
+  // A plugin tab's tree stays out of the flex layout; it fills the space below the tab row.
+  if (Panel* plugin = activePluginPanel(); plugin != nullptr) {
+    const float top = m_tabRow != nullptr ? m_tabRow->y() + m_tabRow->height() + Style::spaceSm * contentScale() : 0.0F;
+    plugin->setPanelCardOpacity(panelCardOpacity());
+    plugin->layout(renderer, width, std::max(0.0F, height - top));
+    m_pluginTabRoots[m_activeTab - 1]->setPosition(0.0F, top);
+  }
   m_dirty = false;
 }
 
 void WallpaperPanel::doUpdate(Renderer& renderer) {
   if (m_rootLayout == nullptr) {
     return;
+  }
+  if (Panel* plugin = activePluginPanel(); plugin != nullptr) {
+    plugin->update(renderer);
   }
 
   if (m_thumbnailRefreshPending && m_thumbnails != nullptr) {
@@ -962,7 +1020,21 @@ void WallpaperPanel::onPanelCardOpacityChanged(float opacity) {
   }
 }
 
-void WallpaperPanel::onOpen(std::string_view /*context*/) {
+void WallpaperPanel::onOpen(std::string_view context) {
+  m_open = true;
+  // `panel-open wallpaper <plugin panel id>` opens on that plugin's tab.
+  for (std::size_t i = 0; i < m_pluginTabs.size(); ++i) {
+    if (!context.empty() && m_pluginTabs[i].id == context) {
+      m_activeTab = i + 1;
+      if (m_tabBar != nullptr) {
+        m_tabBar->setSelectedIndexSilently(m_activeTab);
+      }
+    }
+  }
+  if (m_activeTab > 0) {
+    ensurePluginTabContent(m_activeTab - 1);
+    syncTabVisibility();
+  }
   m_filterQuery.clear();
   m_pendingFilterQuery.clear();
   m_filterDebounceTimer.stop();
@@ -1006,6 +1078,17 @@ void WallpaperPanel::syncFillModeControl() {
 }
 
 void WallpaperPanel::onClose() {
+  m_open = false;
+  // Close the plugin tabs shown during this open while their trees still exist.
+  for (std::size_t i = 0; i < m_pluginTabRoots.size(); ++i) {
+    if (m_pluginTabRoots[i] != nullptr) {
+      m_pluginTabs[i].panel->onClose();
+      m_pluginTabRoots[i] = nullptr;
+    }
+  }
+  m_wallpaperBody = nullptr;
+  m_tabRow = nullptr;
+  m_tabBar = nullptr;
   m_filterDebounceTimer.stop();
   m_pendingFilterQuery.clear();
   m_filterQuery.clear();
@@ -1050,8 +1133,11 @@ void WallpaperPanel::onClose() {
 }
 
 bool WallpaperPanel::handleGlobalKey(
-    std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool /*repeat*/
+    std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat
 ) {
+  if (Panel* plugin = activePluginPanel(); plugin != nullptr) {
+    return plugin->handleGlobalKey(sym, modifiers, pressed, preedit, repeat);
+  }
   if (!pressed || preedit) {
     return false;
   }
@@ -1090,7 +1176,104 @@ bool WallpaperPanel::handleGlobalKey(
 }
 
 InputArea* WallpaperPanel::initialFocusArea() const {
+  if (m_activeTab > 0) {
+    return nullptr;
+  }
   return m_filterInput != nullptr ? m_filterInput->inputArea() : nullptr;
+}
+
+void WallpaperPanel::onFrameTick(float deltaMs, Renderer& renderer) {
+  for (std::size_t i = 0; i < m_pluginTabRoots.size(); ++i) {
+    if (m_pluginTabRoots[i] != nullptr) {
+      m_pluginTabs[i].panel->onFrameTick(deltaMs, renderer);
+    }
+  }
+}
+
+void WallpaperPanel::scrollFocusedInputIntoView(InputArea* area) {
+  if (Panel* plugin = activePluginPanel(); plugin != nullptr) {
+    plugin->scrollFocusedInputIntoView(area);
+  }
+}
+
+InputArea* WallpaperPanel::takePendingFocusArea() {
+  Panel* plugin = activePluginPanel();
+  return plugin != nullptr ? plugin->takePendingFocusArea() : nullptr;
+}
+
+bool WallpaperPanel::dismissTransientUi() {
+  Panel* plugin = activePluginPanel();
+  return plugin != nullptr && plugin->dismissTransientUi();
+}
+
+void WallpaperPanel::setPluginTabs(std::vector<WallpaperPanelTab> tabs) {
+  if (m_open) {
+    m_pendingPluginTabs = std::move(tabs);
+    return;
+  }
+  for (auto& tab : m_pluginTabs) {
+    m_retiredPluginTabs.push_back(std::move(tab));
+  }
+  m_pluginTabs = std::move(tabs);
+  m_pendingPluginTabs.reset();
+  m_pluginTabRoots.assign(m_pluginTabs.size(), nullptr);
+  if (m_activeTab > m_pluginTabs.size()) {
+    m_activeTab = 0;
+  }
+}
+
+Panel* WallpaperPanel::activePluginPanel() const {
+  if (m_activeTab == 0 || m_activeTab > m_pluginTabRoots.size() || m_pluginTabRoots[m_activeTab - 1] == nullptr) {
+    return nullptr;
+  }
+  return m_pluginTabs[m_activeTab - 1].panel.get();
+}
+
+void WallpaperPanel::ensurePluginTabContent(std::size_t tabIndex) {
+  if (m_rootLayout == nullptr || tabIndex >= m_pluginTabs.size() || m_pluginTabRoots[tabIndex] != nullptr) {
+    return;
+  }
+  Panel& panel = *m_pluginTabs[tabIndex].panel;
+  panel.setContentScale(contentScale());
+  panel.setAnimationManager(m_animations);
+  panel.setPanelCardOpacity(panelCardOpacity());
+  panel.create();
+  std::unique_ptr<Node> content = panel.releaseRoot();
+  if (content == nullptr) {
+    return;
+  }
+  content->setParticipatesInLayout(false);
+  m_pluginTabRoots[tabIndex] = m_rootLayout->addChild(std::move(content));
+  panel.onOpen({});
+}
+
+void WallpaperPanel::syncTabVisibility() {
+  if (m_wallpaperBody != nullptr) {
+    m_wallpaperBody->setVisible(m_activeTab == 0);
+  }
+  for (std::size_t i = 0; i < m_pluginTabRoots.size(); ++i) {
+    if (m_pluginTabRoots[i] != nullptr) {
+      m_pluginTabRoots[i]->setVisible(m_activeTab == i + 1);
+    }
+  }
+}
+
+void WallpaperPanel::selectTab(std::size_t index) {
+  if (index > m_pluginTabs.size()) {
+    index = 0;
+  }
+  m_activeTab = index;
+  auto& dispatcher = PanelManager::instance().inputDispatcher();
+  if (index > 0) {
+    ensurePluginTabContent(index - 1);
+    // Typing goes to the shown tab, not to the hidden filter field.
+    dispatcher.setFocus(nullptr);
+  } else if (m_filterInput != nullptr) {
+    dispatcher.setFocus(m_filterInput->inputArea());
+  }
+  syncTabVisibility();
+  m_dirty = true;
+  PanelManager::instance().refresh();
 }
 
 void WallpaperPanel::populateMonitorChoices() {

@@ -2,6 +2,7 @@
 #include "config/schema/ranges.h"
 #include "i18n/i18n.h"
 #include "render/text/system_font.h"
+#include "scripting/plugin_registry.h"
 #include "shell/app_icon_colorization_settings.h"
 #include "shell/control_center/shortcut_registry.h"
 #include "shell/palette_swatch_preview.h"
@@ -337,6 +338,22 @@ namespace settings::registry {
         tr("settings.schema.wallpaper.per-monitor-directories.description"), {"wallpaper", "per_monitor_directories"},
         ToggleSetting{cfg.wallpaper.perMonitorDirectories}, "per display folder"
     ));
+    {
+      // Plugin panels that can join the wallpaper selector as tabs.
+      std::vector<SelectOption> pluginPanels;
+      for (const auto& resolved :
+           scripting::PluginRegistry::instance().entriesOfKind(scripting::PluginEntryKind::Panel)) {
+        if (resolved.entry != nullptr && resolved.manifest != nullptr) {
+          pluginPanels.push_back(SelectOption{.value = resolved.fullId(), .label = resolved.manifest->name});
+        }
+      }
+      entries.push_back(makeEntry(
+          SettingsSection::Wallpaper, "general", tr("settings.schema.wallpaper.panel-tabs.label"),
+          tr("settings.schema.wallpaper.panel-tabs.description"), {"wallpaper", "panel_tabs"},
+          ListSetting{.items = cfg.wallpaper.panelTabs, .suggestedOptions = std::move(pluginPanels)},
+          "selector tabs plugin panel wallpaper engine depth"
+      ));
+    }
     for (const auto& outputOpt : env.availableOutputs) {
       const std::string& connector = outputOpt.value;
       if (connector.empty()) {

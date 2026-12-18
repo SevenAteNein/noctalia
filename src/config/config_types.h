@@ -594,6 +594,9 @@ struct WallpaperConfig {
   bool perMonitorDirectories = false;
   WallpaperAutomationConfig automation;
   std::vector<WallpaperMonitorOverride> monitorOverrides;
+  // Plugin panels shown as extra tabs of the wallpaper selector, by full entry id
+  // ("author/plugin:panel"), in this order; ids naming no enabled plugin panel are skipped.
+  std::vector<std::string> panelTabs;
 
   bool operator==(const WallpaperConfig&) const = default;
 };

@@ -264,7 +264,7 @@ void PluginPanel::onOpen(std::string_view context) {
   }
   startTickTimer();
   if (m_needsFrameTick) {
-    PanelManager::instance().requestAnimationFrameForPanel(m_entryId);
+    PanelManager::instance().requestAnimationFrameForPanel(managerPanelId());
   }
 }
 
@@ -305,7 +305,7 @@ void PluginPanel::onFrameTick(float deltaMs, Renderer& /*renderer*/) {
       "onFrameTick", std::format("{:.3F}", deltaMs), {}, makeScriptSnapshot(), /*coalesce=*/true
   );
   // Keep the frame loop alive while animating.
-  PanelManager::instance().requestAnimationFrameForPanel(m_entryId);
+  PanelManager::instance().requestAnimationFrameForPanel(managerPanelId());
 }
 
 void PluginPanel::doLayout(Renderer& renderer, float width, float height) {
@@ -392,18 +392,18 @@ void PluginPanel::handleScriptResult(scripting::ScriptResult result) {
     const bool was = m_needsFrameTick;
     m_needsFrameTick = *patch.needsFrameTick;
     if (m_needsFrameTick && !was && m_open) {
-      PanelManager::instance().requestAnimationFrameForPanel(m_entryId);
+      PanelManager::instance().requestAnimationFrameForPanel(managerPanelId());
     }
   }
   if (patch.requestClose.value_or(false)) {
     closeContextMenu();
-    PanelManager::instance().closePanelById(m_entryId);
+    PanelManager::instance().closePanelById(managerPanelId());
     return;
   }
   if (patch.uiTree.has_value() && (!m_tree.has_value() || *patch.uiTree != *m_tree)) {
     m_tree = *patch.uiTree;
     m_treeDirty = true;
-    PanelManager::instance().refreshPanel(m_entryId);
+    PanelManager::instance().refreshPanel(managerPanelId());
   }
   if (result.ok && result.contextMenuRequest.has_value()) {
     openContextMenu(std::move(*result.contextMenuRequest));
@@ -418,7 +418,7 @@ void PluginPanel::openContextMenu(scripting::ScriptContextMenuRequest request) {
     return;
   }
   auto& panels = PanelManager::instance();
-  auto parent = panels.popupParentContextForPanel(m_entryId);
+  auto parent = panels.popupParentContextForPanel(managerPanelId());
   auto* renderContext = panels.renderContext();
   auto* wayland = panels.wayland();
   if (!parent.has_value() || renderContext == nullptr || wayland == nullptr) {

@@ -112,6 +112,11 @@ namespace sdbus {
 }
 
 class LauncherPanel;
+class PluginPanel;
+class WallpaperPanel;
+namespace scripting {
+  struct ResolvedPluginEntry;
+} // namespace scripting
 class AccountsService;
 class BluetoothAgent;
 class BluetoothService;
@@ -202,6 +207,10 @@ private:
   void reloadDmenuProviders();
   // (Re)register plugin-backed panels from the enabled plugin set.
   void reloadPluginPanels();
+  // A plugin `[[panel]]` entry as a panel, with its plugin settings seeded.
+  std::unique_ptr<PluginPanel> makePluginPanel(const scripting::ResolvedPluginEntry& resolved);
+  // Rebuilds the wallpaper selector's plugin tabs from `wallpaper.panel_tabs`.
+  void reloadWallpaperPanelTabs();
   // Re-register plugin-backed [[layer]] entries from the enabled plugin set.
   void reloadPluginLayers();
   // When [plugins].auto_update is on, pull git sources per the configured mode. Run once at
@@ -386,6 +395,10 @@ private:
   // Ids of plugin-backed panels currently registered with m_panelManager, so a
   // reload can retire the previous set before registering the new one.
   std::vector<std::string> m_pluginPanelIds;
+  // Owned by m_panelManager; kept raw to hand it its plugin tabs.
+  WallpaperPanel* m_wallpaperPanel = nullptr;
+  // `wallpaper.panel_tabs` as last applied, so unrelated config reloads leave the tabs alone.
+  std::vector<std::string> m_wallpaperPanelTabsConfig;
   PluginLayerHost m_pluginLayerHost{
       PluginLayerServices{
           .platform = m_compositorPlatform, .renderContext = &m_renderContext, .config = &m_configService

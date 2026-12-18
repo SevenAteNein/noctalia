@@ -777,12 +777,17 @@ void Application::initPanelManagerAndPanels() {
     m_overviewLauncherCapture.setEnabled(overviewTypeToLaunchEnabled(m_configService));
   });
   m_overviewLauncherCapture.sync();
-  m_panelManager.registerPanel(
-      "wallpaper",
-      std::make_unique<WallpaperPanel>(
-          &m_wayland, &m_configService, &m_thumbnailService, &m_wallpaperScanner, &m_themeService
-      )
+  auto wallpaperPanel = std::make_unique<WallpaperPanel>(
+      &m_wayland, &m_configService, &m_thumbnailService, &m_wallpaperScanner, &m_themeService
   );
+  m_wallpaperPanel = wallpaperPanel.get();
+  m_panelManager.registerPanel("wallpaper", std::move(wallpaperPanel));
+  reloadWallpaperPanelTabs();
+  m_configService.addReloadCallback([this] {
+    if (m_configService.config().wallpaper.panelTabs != m_wallpaperPanelTabsConfig) {
+      reloadWallpaperPanelTabs();
+    }
+  });
   m_panelManager.registerPanel("tray-drawer", std::make_unique<TrayDrawerPanel>(m_trayService.get(), &m_configService));
   m_panelManager.registerPanel("polkit", std::make_unique<PolkitPanel>(&m_configService, [this] {
                                  return m_polkitAgent.get();

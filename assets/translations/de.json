@@ -3145,6 +3145,10 @@
           "description": "Öffne das Hintergrundbild-Auswahl-Panel",
           "label": "Hintergrundbild-Panel"
         },
+        "panel-tabs": {
+          "description": "Plugin-Panels, die als Reiter in der Hintergrundbild-Auswahl erscheinen, nach ihrem eigenen Raster",
+          "label": "Reiter der Auswahl"
+        },
         "per-monitor-directories": {
           "description": "Verwende separate Hintergrundbildordner für jeden Monitor",
           "label": "Verzeichnisse pro Monitor"
@@ -4090,6 +4094,7 @@
       "sort-name-asc": "Nach Name sortieren (A-Z)",
       "sort-name-desc": "Nach Name sortieren (Z-A)",
       "sort-random": "Zufällig sortieren (Shuffle)",
+      "tab-wallpapers": "Hintergrundbilder",
       "title": "Hintergrundbild"
     }
   },

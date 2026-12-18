@@ -23,6 +23,7 @@ class ConfigService;
 class Flex;
 class Input;
 class Label;
+class Node;
 class Segmented;
 class Select;
 class Spinner;
@@ -34,6 +35,13 @@ class WaylandConnection;
 namespace noctalia::theme {
   class ThemeService;
 }
+
+// A plugin panel shown as a tab of the wallpaper selector (`wallpaper.panel_tabs`).
+struct WallpaperPanelTab {
+  std::string id;    // "author/plugin:panel"
+  std::string label; // the plugin's name
+  std::unique_ptr<Panel> panel;
+};
 
 class WallpaperPanel : public Panel {
 public:
@@ -55,6 +63,14 @@ public:
   void onOpen(std::string_view context) override;
   void onClose() override;
   bool handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat) override;
+  void onFrameTick(float deltaMs, Renderer& renderer) override;
+  void scrollFocusedInputIntoView(InputArea* area) override;
+  [[nodiscard]] InputArea* takePendingFocusArea() override;
+  bool dismissTransientUi() override;
+
+  // Replaces the plugin tabs. While the selector is open the swap waits for its next open, so
+  // the shown tabs' nodes never outlive the panels that drive them.
+  void setPluginTabs(std::vector<WallpaperPanelTab> tabs);
 
   float preferredWidth() const override { return scaled(980.0F); }
   float preferredHeight() const override { return scaled(700.0F); }
@@ -66,6 +82,11 @@ private:
   void doLayout(Renderer& renderer, float width, float height) override;
   void doUpdate(Renderer& renderer) override;
   void onPanelCardOpacityChanged(float opacity) override;
+  // Tab 0 is the wallpaper grid; tab i > 0 is m_pluginTabs[i - 1].
+  void selectTab(std::size_t index);
+  void syncTabVisibility();
+  Panel* activePluginPanel() const;
+  void ensurePluginTabContent(std::size_t tabIndex);
   // "ALL" is represented by an empty connector string.
   struct MonitorChoice {
     std::string connector; // empty = ALL
@@ -131,6 +152,9 @@ private:
 
   // UI nodes (owned by the root flex tree).
   Flex* m_rootLayout = nullptr;
+  Flex* m_wallpaperBody = nullptr; // everything of tab 0
+  Flex* m_tabRow = nullptr;
+  Segmented* m_tabBar = nullptr;
   Flex* m_toolbar = nullptr;
   Flex* m_themeRow = nullptr;
   Label* m_title = nullptr;
@@ -188,4 +212,14 @@ private:
   bool m_dirty = false;
   bool m_thumbnailRefreshPending = false;
   ThumbnailService::Subscription m_thumbnailPendingSub;
+
+  std::vector<WallpaperPanelTab> m_pluginTabs;
+  // The root node of each plugin tab's content in the current scene; null until the tab is
+  // first shown during this open. Parallel to m_pluginTabs.
+  std::vector<Node*> m_pluginTabRoots;
+  std::optional<std::vector<WallpaperPanelTab>> m_pendingPluginTabs;
+  // Replaced tabs, kept until the next open: the closing scene may still hold their nodes.
+  std::vector<WallpaperPanelTab> m_retiredPluginTabs;
+  std::size_t m_activeTab = 0;
+  bool m_open = false;
 };
