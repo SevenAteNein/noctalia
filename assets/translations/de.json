@@ -4085,16 +4085,22 @@
   "wallpaper": {
     "panel": {
       "all-monitors": "Alle",
+      "all-screens-tooltip": "Das nächste Bild auf allen Bildschirmen setzen",
       "color-title": "Hintergrundbildfarbe",
       "filter-placeholder": "Filtern…",
       "flatten": "Unterordner einbeziehen",
       "loading": "Hintergrundbilder werden geladen…",
+      "no-wallpaper": "Noch kein Hintergrundbild",
+      "on-all-screens": "auf allen Bildschirmen",
+      "on-screen": "auf {screen}",
+      "showing-now": "Gerade zu sehen",
       "sort-date-asc": "Nach Datum sortieren (älteste zuerst)",
       "sort-date-desc": "Nach Datum sortieren (neueste zuerst)",
       "sort-name-asc": "Nach Name sortieren (A-Z)",
       "sort-name-desc": "Nach Name sortieren (Z-A)",
       "sort-random": "Zufällig sortieren (Shuffle)",
       "tab-wallpapers": "Hintergrundbilder",
+      "theme-heading": "Theme",
       "title": "Hintergrundbild"
     }
   },

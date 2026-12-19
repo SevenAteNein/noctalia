@@ -56,10 +56,9 @@ namespace {
   constexpr Logger kLog("wp-panel");
   constexpr auto kFilterDebounceInterval = std::chrono::milliseconds(120);
   constexpr float kMinTileWidth = 180.0F;
-  constexpr float kMonitorSelectMinWidth = 136.0F;
   // The palette button only opens the picker dialog, so it stays compact and long names ellipsize.
   constexpr float kPaletteButtonMinWidth = 96.0F;
-  constexpr float kPaletteButtonMaxWidth = 160.0F;
+  constexpr float kCurrentColumnWidth = 300.0F; // the left column: screens now, and the theme
   constexpr float kThemeRowGap = Style::spaceSm;
   constexpr float kTileAspect = 0.78F; // height / width, leaves room for label under widescreen thumb
 
@@ -442,21 +441,18 @@ void WallpaperPanel::create() {
     m_activeTab = 0;
   }
 
-  auto root = ui::column({
-      .out = &m_wallpaperBody,
-      .align = FlexAlign::Stretch,
-      .gap = Style::spaceSm * scale,
-      .flexGrow = 1.0F,
-  });
+  // The selector in two halves under a header: on the left what the screens show now (each
+  // screen with its wallpaper; picking one decides where the grid applies) and the theme that
+  // goes with it; on the right, browsing.
 
-  auto toolbar = ui::row({
-      .out = &m_toolbar,
+  // ── Header: title, the selector's tabs, close ──────────────────────────
+  auto header = ui::row({
+      .out = &m_tabRow,
       .align = FlexAlign::Center,
-      .gap = Style::spaceSm * scale,
+      .gap = Style::spaceMd * scale,
       .fillWidth = true,
   });
-
-  toolbar->addChild(
+  header->addChild(
       ui::label({
           .out = &m_title,
           .text = i18n::tr("wallpaper.panel.title"),
@@ -465,168 +461,27 @@ void WallpaperPanel::create() {
           .color = colorSpecFromRole(ColorRole::Primary),
       })
   );
-
-  toolbar->addChild(
-      ui::input({
-          .out = &m_filterInput,
-          .placeholder = i18n::tr("wallpaper.panel.filter-placeholder"),
-          .fontSize = Style::fontSizeBody * scale,
-          .controlHeight = Style::controlHeightSm * scale,
-          .horizontalPadding = Style::spaceMd * scale,
-          .surfaceOpacity = panelCardOpacity(),
-          .width = 210.0F * scale,
-          .height = 0.0F,
-          .onChange =
-              [this](const std::string& text) {
-                if (text == m_pendingFilterQuery) {
-                  return;
-                }
-                m_pendingFilterQuery = text;
-                m_filterDebounceTimer.start(kFilterDebounceInterval, [this] {
-                  if (m_pendingFilterQuery == m_filterQuery) {
-                    return;
-                  }
-                  m_filterQuery = m_pendingFilterQuery;
-                  applyFilter();
-                  resetSelection();
-                  rebindGrid();
-                  syncBrowseChrome();
-                  m_dirty = true;
-                  PanelManager::instance().refresh();
-                });
-              },
-          .onKeyEvent = [this](std::uint32_t sym, std::uint32_t modifiers) { return handleKeyEvent(sym, modifiers); },
-      })
-  );
-
-  toolbar->addChild(
-      ui::button({
-          .out = &m_backButton,
-          .glyph = "arrow-big-up",
-          .glyphSize = Style::fontSizeBody * scale,
-          .variant = ButtonVariant::Secondary,
-          .tooltip = i18n::tr("wallpaper.panel.navigate-up"),
-          .minWidth = Style::controlHeightSm * scale,
-          .minHeight = Style::controlHeightSm * scale,
-          .padding = Style::spaceXs * scale,
-          .styleRadius = Style::radiusMd,
-          .styleRadiusScale = scale,
-          .onClick = [this] { navigateUp(); },
-      })
-  );
-
-  toolbar->addChild(ui::spacer());
-
-  toolbar->addChild(
-      ui::label({
-          .out = &m_flattenLabel,
-          .text = i18n::tr("wallpaper.panel.flatten"),
-          .fontSize = Style::fontSizeBody * scale,
-          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-      })
-  );
-
-  toolbar->addChild(
-      ui::toggle({
-          .out = &m_flattenToggle,
-          .checked = m_flatten,
-          .onChange = [this](bool checked) {
-            m_flatten = checked;
-            if (m_config != nullptr) {
-              m_config->setStateBool("wallpaper_panel", "flatten", checked);
-            }
-            refreshVisibleEntries();
-            resetSelection();
-            rebindGrid();
-            syncBrowseChrome();
-            m_dirty = true;
-            PanelManager::instance().refresh();
-          },
-      })
-  );
-
-  toolbar->addChild(
-      ui::select({
-          .out = &m_monitorSelect,
-          .fontSize = Style::fontSizeBody * scale,
-          .controlHeight = Style::controlHeightSm * scale,
-          .surfaceOpacity = panelCardOpacity(),
-          .onSelectionChanged =
-              [this](std::size_t idx, std::string_view) {
-                m_selectedMonitorIndex = idx;
-                m_navStack.clear();
-                refreshVisibleEntries();
-                resetSelection();
-                rebindGrid();
-                syncBackButton();
-                syncBrowseChrome();
-                m_dirty = true;
-                PanelManager::instance().refresh();
-              },
-          .configure = [scale](Select& select) { select.setMinWidth(kMonitorSelectMinWidth * scale); },
-      })
-  );
-
-  toolbar->addChild(
-      ui::button({
-          .out = &m_colorButton,
-          .glyph = "color-picker",
-          .glyphSize = Style::fontSizeBody * scale,
-          .variant = ButtonVariant::Default,
-          .tooltip = i18n::tr("wallpaper.panel.choose-color"),
-          .minWidth = Style::controlHeightSm * scale,
-          .minHeight = Style::controlHeightSm * scale,
-          .padding = Style::spaceXs * scale,
-          .styleRadius = Style::radiusMd,
-          .styleRadiusScale = scale,
-          .onClick = [this] { applyColorWallpaper(); },
-      })
-  );
-
-  toolbar->addChild(
-      ui::button({
-          .out = &m_sortButton,
-          .glyph = std::string(sortModeGlyph(m_sortMode)),
-          .glyphSize = Style::fontSizeBody * scale,
-          .variant = ButtonVariant::Default,
-          .tooltip = i18n::tr(sortModeTooltipKey(m_sortMode)),
-          .minWidth = Style::controlHeightSm * scale,
-          .minHeight = Style::controlHeightSm * scale,
-          .padding = Style::spaceXs * scale,
-          .styleRadius = Style::radiusMd,
-          .styleRadiusScale = scale,
-          .onClick = [this] { cycleSortMode(); },
-      })
-  );
-
-  toolbar->addChild(
-      ui::button({
-          .out = &m_refreshButton,
-          .glyph = "refresh",
-          .glyphSize = Style::fontSizeBody * scale,
-          .variant = ButtonVariant::Default,
-          .tooltip = i18n::tr("wallpaper.panel.refresh"),
-          .minWidth = Style::controlHeightSm * scale,
-          .minHeight = Style::controlHeightSm * scale,
-          .padding = Style::spaceXs * scale,
-          .styleRadius = Style::radiusMd,
-          .styleRadiusScale = scale,
-          .onClick = [this] {
-            if (m_scanner != nullptr) {
-              m_scanner->invalidate();
-            }
-            refreshVisibleEntries();
-            resetSelection();
-            rebindGrid();
-            syncBrowseChrome();
-            m_dirty = true;
-            PanelManager::instance().refresh();
-          },
-      })
-  );
-
+  if (!m_pluginTabs.empty()) {
+    std::vector<ui::SegmentedOption> tabOptions;
+    tabOptions.push_back({.label = i18n::tr("wallpaper.panel.tab-wallpapers")});
+    for (const auto& tab : m_pluginTabs) {
+      tabOptions.push_back({.label = tab.label});
+    }
+    header->addChild(
+        ui::segmented({
+            .out = &m_tabBar,
+            .options = std::move(tabOptions),
+            .selectedIndex = m_activeTab,
+            .scale = scale,
+            .compact = true,
+            .surfaceOpacity = panelCardOpacity(),
+            .onChange = [this](std::size_t index) { selectTab(index); },
+        })
+    );
+  }
+  header->addChild(ui::spacer());
   if (Style::closeButtonsEnabled()) {
-    toolbar->addChild(
+    header->addChild(
         ui::button({
             .out = &m_closeButton,
             .glyph = "close",
@@ -642,22 +497,117 @@ void WallpaperPanel::create() {
     );
   }
 
-  root->addChild(std::move(toolbar));
+  // ── Left: the screens now, and the theme ───────────────────────────────
+  auto current = ui::column({
+      .out = &m_currentColumn,
+      .align = FlexAlign::Stretch,
+      .gap = Style::spaceSm * scale,
+      .width = kCurrentColumnWidth * scale,
+  });
+  auto showingRow = ui::row({.align = FlexAlign::Center, .fillWidth = true});
+  showingRow->addChild(
+      ui::label({
+          .text = i18n::tr("wallpaper.panel.showing-now"),
+          .fontSize = Style::fontSizeCaption * scale,
+          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+      })
+  );
+  showingRow->addChild(ui::spacer());
+  showingRow->addChild(
+      ui::button({
+          .out = &m_allScreensButton,
+          .text = i18n::tr("wallpaper.panel.all-monitors"),
+          .fontSize = Style::fontSizeCaption * scale,
+          .variant = ButtonVariant::Ghost,
+          .tooltip = i18n::tr("wallpaper.panel.all-screens-tooltip"),
+          .minHeight = Style::controlHeightSm * scale * 0.8F,
+          .paddingH = Style::spaceSm * scale,
+          .styleRadius = Style::radiusMd,
+          .styleRadiusScale = scale,
+          .onClick = [this] { selectMonitorChoice(0); },
+      })
+  );
+  current->addChild(std::move(showingRow));
+  m_screenStrip = std::make_unique<WallpaperScreenStrip>(m_thumbnails, scale);
+  current->addChild(m_screenStrip->build(kCurrentColumnWidth * scale, [this](std::size_t screen) {
+    if (screen < m_stripChoices.size()) {
+      selectMonitorChoice(m_stripChoices[screen]);
+    }
+  }));
+  current->addChild(
+      ui::label({
+          .out = &m_currentName,
+          .fontSize = Style::fontSizeBody * scale,
+          .fontWeight = FontWeight::Bold,
+          .color = colorSpecFromRole(ColorRole::OnSurface),
+          .maxWidth = kCurrentColumnWidth * scale,
+          .maxLines = 1,
+          .ellipsize = TextEllipsize::Middle,
+      })
+  );
+  current->addChild(
+      ui::label({
+          .out = &m_currentTarget,
+          .fontSize = Style::fontSizeCaption * scale,
+          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+          .maxWidth = kCurrentColumnWidth * scale,
+          .maxLines = 1,
+      })
+  );
 
   const float themeControlHeight = Style::controlHeightSm * scale;
 
-  // Two groups so long translations or wide fonts wrap the theme controls onto a second line instead of
-  // overflowing; SpaceBetween keeps them at opposite ends while they fit on one line.
-  auto themeRow = ui::row({
-      .out = &m_themeRow,
-      .align = FlexAlign::Center,
-      .justify = FlexJustify::SpaceBetween,
-      .wrap = true,
-      .gap = kThemeRowGap * scale,
-      .fillWidth = true,
-  });
-  auto paletteGroup = ui::row({.align = FlexAlign::Center, .gap = kThemeRowGap * scale});
-  auto displayGroup = ui::row({.align = FlexAlign::Center, .gap = kThemeRowGap * scale});
+  std::vector<std::string> fillModeOptions;
+  fillModeOptions.reserve(std::size(kWallpaperFillModes));
+  for (const auto& option : kWallpaperFillModes) {
+    fillModeOptions.emplace_back(i18n::tr(option.labelKey));
+  }
+
+  auto displayRow = ui::row({.align = FlexAlign::Center, .gap = kThemeRowGap * scale, .fillWidth = true});
+  displayRow->addChild(
+      ui::button({
+          .out = &m_favoriteCurrentButton,
+          .glyph = "star",
+          .glyphSize = Style::fontSizeBody * scale,
+          .variant = ButtonVariant::Default,
+          .tooltip = i18n::tr("wallpaper.panel.favorite-current"),
+          .minWidth = Style::controlHeightSm * scale,
+          .minHeight = Style::controlHeightSm * scale,
+          .padding = Style::spaceXs * scale,
+          .styleRadius = Style::radiusMd,
+          .styleRadiusScale = scale,
+          .onClick = [this] { toggleFavoriteForPath(currentWallpaperPathForSelection()); },
+      })
+  );
+  displayRow->addChild(
+      ui::select(
+          {.out = &m_fillModeSelect,
+           .options = std::move(fillModeOptions),
+           .fontSize = Style::fontSizeBody * scale,
+           .controlHeight = Style::controlHeightSm * scale,
+           .surfaceOpacity = panelCardOpacity(),
+           .onSelectionChanged = [this](std::size_t idx, std::string_view) {
+             if (m_config == nullptr || idx >= std::size(kWallpaperFillModes)) {
+               return;
+             }
+             const std::string key{kWallpaperFillModes[idx].key};
+             if (!m_config->setOverride({"wallpaper", "fill_mode"}, key)) {
+               kLog.warn("failed to set wallpaper fill mode {}", key);
+             }
+             syncFillModeControl();
+           }}
+      )
+  );
+  current->addChild(std::move(displayRow));
+
+  current->addChild(ui::separator({}));
+  current->addChild(
+      ui::label({
+          .text = i18n::tr("wallpaper.panel.theme-heading"),
+          .fontSize = Style::fontSizeCaption * scale,
+          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+      })
+  );
 
   // Only offer palette sources that actually have palettes; Community/Custom are empty
   // when nothing is fetched/installed, and selecting them would do nothing.
@@ -676,7 +626,7 @@ void WallpaperPanel::create() {
     addPaletteSource(PaletteSource::Custom, "settings.options.theme.source.custom");
   }
 
-  paletteGroup->addChild(
+  current->addChild(
       ui::segmented({
           .out = &m_paletteSourceSegmented,
           .options = std::move(paletteSourceOptions),
@@ -708,8 +658,7 @@ void WallpaperPanel::create() {
           },
       })
   );
-
-  paletteGroup->addChild(
+  current->addChild(
       ui::button({
           .out = &m_paletteButton,
           .fontSize = Style::fontSizeBody * scale,
@@ -718,7 +667,7 @@ void WallpaperPanel::create() {
           .variant = ButtonVariant::Default,
           .surfaceOpacity = panelCardOpacity(),
           .minWidth = kPaletteButtonMinWidth * scale,
-          .maxWidth = kPaletteButtonMaxWidth * scale,
+          .maxWidth = kCurrentColumnWidth * scale,
           .paddingH = Style::spaceSm * scale,
           .styleRadius = Style::radiusMd,
           .styleRadiusScale = scale,
@@ -726,52 +675,7 @@ void WallpaperPanel::create() {
           .onClick = [this] { openPalettePicker(); },
       })
   );
-
-  paletteGroup->addChild(
-      ui::button({
-          .out = &m_favoriteCurrentButton,
-          .glyph = "star",
-          .glyphSize = Style::fontSizeBody * scale,
-          .variant = ButtonVariant::Default,
-          .tooltip = i18n::tr("wallpaper.panel.favorite-current"),
-          .minWidth = Style::controlHeightSm * scale,
-          .minHeight = Style::controlHeightSm * scale,
-          .padding = Style::spaceXs * scale,
-          .styleRadius = Style::radiusMd,
-          .styleRadiusScale = scale,
-          .onClick = [this] { toggleFavoriteForPath(currentWallpaperPathForSelection()); },
-      })
-  );
-
-  themeRow->addChild(std::move(paletteGroup));
-
-  std::vector<std::string> fillModeOptions;
-  fillModeOptions.reserve(std::size(kWallpaperFillModes));
-  for (const auto& option : kWallpaperFillModes) {
-    fillModeOptions.emplace_back(i18n::tr(option.labelKey));
-  }
-
-  displayGroup->addChild(
-      ui::select(
-          {.out = &m_fillModeSelect,
-           .options = std::move(fillModeOptions),
-           .fontSize = Style::fontSizeBody * scale,
-           .controlHeight = Style::controlHeightSm * scale,
-           .surfaceOpacity = panelCardOpacity(),
-           .onSelectionChanged = [this](std::size_t idx, std::string_view) {
-             if (m_config == nullptr || idx >= std::size(kWallpaperFillModes)) {
-               return;
-             }
-             const std::string key{kWallpaperFillModes[idx].key};
-             if (!m_config->setOverride({"wallpaper", "fill_mode"}, key)) {
-               kLog.warn("failed to set wallpaper fill mode {}", key);
-             }
-             syncFillModeControl();
-           }}
-      )
-  );
-
-  displayGroup->addChild(
+  current->addChild(
       ui::segmented({
           .out = &m_themeModeSegmented,
           .options =
@@ -796,8 +700,167 @@ void WallpaperPanel::create() {
       })
   );
 
-  themeRow->addChild(std::move(displayGroup));
-  root->addChild(std::move(themeRow));
+  // ── Right: browsing ────────────────────────────────────────────────────
+  auto root = ui::column({
+      .align = FlexAlign::Stretch,
+      .gap = Style::spaceSm * scale,
+      .flexGrow = 1.0F,
+  });
+
+  auto toolbar = ui::row({
+      .out = &m_toolbar,
+      .align = FlexAlign::Center,
+      .gap = Style::spaceSm * scale,
+      .fillWidth = true,
+  });
+  toolbar->addChild(
+      ui::input({
+          .out = &m_filterInput,
+          .placeholder = i18n::tr("wallpaper.panel.filter-placeholder"),
+          .fontSize = Style::fontSizeBody * scale,
+          .controlHeight = Style::controlHeightSm * scale,
+          .horizontalPadding = Style::spaceMd * scale,
+          .surfaceOpacity = panelCardOpacity(),
+          .height = 0.0F,
+          .flexGrow = 1.0F,
+          .onChange =
+              [this](const std::string& text) {
+                if (text == m_pendingFilterQuery) {
+                  return;
+                }
+                m_pendingFilterQuery = text;
+                m_filterDebounceTimer.start(kFilterDebounceInterval, [this] {
+                  if (m_pendingFilterQuery == m_filterQuery) {
+                    return;
+                  }
+                  m_filterQuery = m_pendingFilterQuery;
+                  applyFilter();
+                  resetSelection();
+                  rebindGrid();
+                  syncBrowseChrome();
+                  m_dirty = true;
+                  PanelManager::instance().refresh();
+                });
+              },
+          .onKeyEvent = [this](std::uint32_t sym, std::uint32_t modifiers) { return handleKeyEvent(sym, modifiers); },
+      })
+  );
+  toolbar->addChild(
+      ui::button({
+          .out = &m_colorButton,
+          .glyph = "color-picker",
+          .glyphSize = Style::fontSizeBody * scale,
+          .variant = ButtonVariant::Default,
+          .tooltip = i18n::tr("wallpaper.panel.choose-color"),
+          .minWidth = Style::controlHeightSm * scale,
+          .minHeight = Style::controlHeightSm * scale,
+          .padding = Style::spaceXs * scale,
+          .styleRadius = Style::radiusMd,
+          .styleRadiusScale = scale,
+          .onClick = [this] { applyColorWallpaper(); },
+      })
+  );
+  toolbar->addChild(
+      ui::button({
+          .out = &m_sortButton,
+          .glyph = std::string(sortModeGlyph(m_sortMode)),
+          .glyphSize = Style::fontSizeBody * scale,
+          .variant = ButtonVariant::Default,
+          .tooltip = i18n::tr(sortModeTooltipKey(m_sortMode)),
+          .minWidth = Style::controlHeightSm * scale,
+          .minHeight = Style::controlHeightSm * scale,
+          .padding = Style::spaceXs * scale,
+          .styleRadius = Style::radiusMd,
+          .styleRadiusScale = scale,
+          .onClick = [this] { cycleSortMode(); },
+      })
+  );
+  toolbar->addChild(
+      ui::button({
+          .out = &m_refreshButton,
+          .glyph = "refresh",
+          .glyphSize = Style::fontSizeBody * scale,
+          .variant = ButtonVariant::Default,
+          .tooltip = i18n::tr("wallpaper.panel.refresh"),
+          .minWidth = Style::controlHeightSm * scale,
+          .minHeight = Style::controlHeightSm * scale,
+          .padding = Style::spaceXs * scale,
+          .styleRadius = Style::radiusMd,
+          .styleRadiusScale = scale,
+          .onClick = [this] {
+            if (m_scanner != nullptr) {
+              m_scanner->invalidate();
+            }
+            refreshVisibleEntries();
+            resetSelection();
+            rebindGrid();
+            syncBrowseChrome();
+            m_dirty = true;
+            PanelManager::instance().refresh();
+          },
+      })
+  );
+  root->addChild(std::move(toolbar));
+
+  // Where in the wallpapers folder the grid is, with the way up, and "include subfolders".
+  auto pathRow = ui::row({
+      .out = &m_themeRow,
+      .align = FlexAlign::Center,
+      .gap = Style::spaceSm * scale,
+      .fillWidth = true,
+  });
+  pathRow->addChild(
+      ui::button({
+          .out = &m_backButton,
+          .glyph = "arrow-big-up",
+          .glyphSize = Style::fontSizeBody * scale,
+          .variant = ButtonVariant::Secondary,
+          .tooltip = i18n::tr("wallpaper.panel.navigate-up"),
+          .minWidth = Style::controlHeightSm * scale,
+          .minHeight = Style::controlHeightSm * scale,
+          .padding = Style::spaceXs * scale,
+          .styleRadius = Style::radiusMd,
+          .styleRadiusScale = scale,
+          .onClick = [this] { navigateUp(); },
+      })
+  );
+  pathRow->addChild(
+      ui::label({
+          .out = &m_pathLabel,
+          .fontSize = Style::fontSizeCaption * scale,
+          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+          .maxLines = 1,
+          .ellipsize = TextEllipsize::Start,
+          .flexGrow = 1.0F,
+      })
+  );
+  pathRow->addChild(
+      ui::label({
+          .out = &m_flattenLabel,
+          .text = i18n::tr("wallpaper.panel.flatten"),
+          .fontSize = Style::fontSizeBody * scale,
+          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+      })
+  );
+  pathRow->addChild(
+      ui::toggle({
+          .out = &m_flattenToggle,
+          .checked = m_flatten,
+          .onChange = [this](bool checked) {
+            m_flatten = checked;
+            if (m_config != nullptr) {
+              m_config->setStateBool("wallpaper_panel", "flatten", checked);
+            }
+            refreshVisibleEntries();
+            resetSelection();
+            rebindGrid();
+            syncBrowseChrome();
+            m_dirty = true;
+            PanelManager::instance().refresh();
+          },
+      })
+  );
+  root->addChild(std::move(pathRow));
 
   // ── Body: virtualized scrolling grid ──────────────────────────────────
   m_adapter = std::make_unique<WallpaperGridAdapter>(scale);
@@ -891,39 +954,27 @@ void WallpaperPanel::create() {
       )
   );
 
-  // Tabs: the wallpaper grid above, then each plugin panel of `wallpaper.panel_tabs`. A plugin
-  // tab's content is that plugin panel's own tree, created the first time the tab is shown.
+  // The header's tabs (built above): the wallpaper selector itself, then each plugin panel of
+  // `wallpaper.panel_tabs`. A plugin tab's content is that plugin panel's own tree, created the
+  // first time the tab is shown, below the header.
   auto layout = ui::column({
       .out = &m_rootLayout,
       .align = FlexAlign::Stretch,
       .gap = Style::spaceSm * scale,
   });
-  if (!m_pluginTabs.empty()) {
-    std::vector<ui::SegmentedOption> tabOptions;
-    tabOptions.push_back({.label = i18n::tr("wallpaper.panel.tab-wallpapers")});
-    for (const auto& tab : m_pluginTabs) {
-      tabOptions.push_back({.label = tab.label});
-    }
-    layout->addChild(
-        ui::row(
-            {
-                .out = &m_tabRow,
-                .align = FlexAlign::Center,
-                .fillWidth = true,
-            },
-            ui::segmented({
-                .out = &m_tabBar,
-                .options = std::move(tabOptions),
-                .selectedIndex = m_activeTab,
-                .scale = scale,
-                .compact = true,
-                .surfaceOpacity = panelCardOpacity(),
-                .onChange = [this](std::size_t index) { selectTab(index); },
-            })
-        )
-    );
-  }
-  layout->addChild(std::move(root));
+  layout->addChild(std::move(header));
+  layout->addChild(
+      ui::row(
+          {
+              .out = &m_wallpaperBody,
+              .align = FlexAlign::Stretch,
+              .gap = Style::spaceLg * scale,
+              .fillWidth = true,
+              .flexGrow = 1.0F,
+          },
+          std::move(current), std::move(root)
+      )
+  );
 
   setRoot(std::move(layout));
   if (m_animations != nullptr) {
@@ -968,6 +1019,10 @@ void WallpaperPanel::doLayout(Renderer& renderer, float width, float height) {
     m_grid->setCellHeight(kMinTileWidth * scale * kTileAspect - captionH);
   }
 
+  if (m_screenStrip != nullptr) {
+    m_screenStrip->refresh(renderer);
+  }
+
   m_rootLayout->setSize(width, height);
   m_rootLayout->layout(renderer);
 
@@ -995,6 +1050,9 @@ void WallpaperPanel::doUpdate(Renderer& renderer) {
     if (changed && m_adapter != nullptr) {
       m_adapter->setRenderer(&renderer);
       m_adapter->refreshVisibleThumbnails(renderer);
+    }
+    if (changed && m_screenStrip != nullptr) {
+      m_screenStrip->refresh(renderer);
     }
   }
 }
@@ -1106,6 +1164,13 @@ void WallpaperPanel::onClose() {
   m_rootLayout = nullptr;
   m_toolbar = nullptr;
   m_themeRow = nullptr;
+  m_currentColumn = nullptr;
+  m_allScreensButton = nullptr;
+  m_currentName = nullptr;
+  m_currentTarget = nullptr;
+  m_pathLabel = nullptr;
+  m_screenStrip.reset(); // gives its thumbnails back
+  m_stripState.clear();
   m_title = nullptr;
   m_backButton = nullptr;
   m_monitorSelect = nullptr;
@@ -1292,6 +1357,28 @@ void WallpaperPanel::populateMonitorChoices() {
     m_selectedMonitorIndex = 0;
   }
 
+  // The strip shows the screens as they are arranged: left to right, then top to bottom.
+  m_stripChoices.clear();
+  if (m_wayland != nullptr) {
+    std::vector<std::pair<const WaylandOutput*, std::size_t>> placed;
+    for (std::size_t i = 1; i < m_monitorChoices.size(); ++i) {
+      for (const auto& out : m_wayland->outputs()) {
+        if (out.connectorName == m_monitorChoices[i].connector) {
+          placed.emplace_back(&out, i);
+          break;
+        }
+      }
+    }
+    std::ranges::stable_sort(placed, [](const auto& a, const auto& b) {
+      return a.first->logicalX != b.first->logicalX ? a.first->logicalX < b.first->logicalX
+                                                    : a.first->logicalY < b.first->logicalY;
+    });
+    for (const auto& [out, choice] : placed) {
+      m_stripChoices.push_back(choice);
+    }
+  }
+  m_stripState.clear();
+
   if (m_monitorSelect != nullptr) {
     std::vector<std::string> labels;
     labels.reserve(m_monitorChoices.size());
@@ -1395,10 +1482,93 @@ std::string WallpaperPanel::displayNameForWallpaperPath(std::string_view path) {
   return std::string(path);
 }
 
+void WallpaperPanel::selectMonitorChoice(std::size_t index) {
+  if (index >= m_monitorChoices.size()) {
+    return;
+  }
+  m_selectedMonitorIndex = index;
+  m_navStack.clear();
+  refreshVisibleEntries();
+  resetSelection();
+  rebindGrid();
+  syncBackButton();
+  syncBrowseChrome();
+  m_dirty = true;
+  PanelManager::instance().refresh();
+}
+
+void WallpaperPanel::syncCurrentColumn() {
+  if (m_screenStrip != nullptr && m_config != nullptr && m_wayland != nullptr) {
+    // Rebuilt only when a screen or its wallpaper changed, so thumbnails are not fetched again.
+    std::vector<std::string> state;
+    std::vector<WallpaperStripScreen> screens;
+    for (const std::size_t choice : m_stripChoices) {
+      const std::string& connector = m_monitorChoices[choice].connector;
+      WallpaperStripScreen screen{.connector = connector, .wallpaperPath = m_config->getWallpaperPath(connector)};
+      for (const auto& out : m_wayland->outputs()) {
+        if (out.connectorName == connector && out.logicalWidth > 0 && out.logicalHeight > 0) {
+          screen.aspect = static_cast<float>(out.logicalWidth) / static_cast<float>(out.logicalHeight);
+        }
+      }
+      state.push_back(connector + "\n" + screen.wallpaperPath + "\n" + std::to_string(screen.aspect));
+      screens.push_back(std::move(screen));
+    }
+    if (state != m_stripState) {
+      m_stripState = std::move(state);
+      m_screenStrip->setScreens(std::move(screens));
+    }
+    std::optional<std::size_t> selected;
+    for (std::size_t i = 0; i < m_stripChoices.size(); ++i) {
+      if (m_stripChoices[i] == m_selectedMonitorIndex) {
+        selected = i;
+      }
+    }
+    m_screenStrip->setSelected(selected);
+  }
+
+  const bool allScreens =
+      m_selectedMonitorIndex >= m_monitorChoices.size() || m_monitorChoices[m_selectedMonitorIndex].connector.empty();
+  if (m_allScreensButton != nullptr) {
+    m_allScreensButton->setVariant(allScreens ? ButtonVariant::Secondary : ButtonVariant::Ghost);
+  }
+  if (m_currentName != nullptr) {
+    const std::string current = currentWallpaperPathForSelection();
+    m_currentName->setText(
+        current.empty() ? i18n::tr("wallpaper.panel.no-wallpaper") : displayNameForWallpaperPath(current)
+    );
+  }
+  if (m_currentTarget != nullptr) {
+    m_currentTarget->setText(
+        allScreens ? i18n::tr("wallpaper.panel.on-all-screens")
+                   : i18n::tr("wallpaper.panel.on-screen", "screen", m_monitorChoices[m_selectedMonitorIndex].label)
+    );
+  }
+  syncPathLabel();
+}
+
+void WallpaperPanel::syncPathLabel() {
+  if (m_pathLabel == nullptr) {
+    return;
+  }
+  const std::filesystem::path rootDir = rootDirectoryForSelection();
+  std::string text = rootDir.filename().string();
+  if (text.empty()) {
+    text = rootDir.string();
+  }
+  const std::filesystem::path active = activeDirectoryForSelection();
+  if (!m_navStack.empty() && active != rootDir) {
+    for (const auto& part : active.lexically_relative(rootDir)) {
+      text += " \u203a " + part.string();
+    }
+  }
+  m_pathLabel->setText(text);
+}
+
 void WallpaperPanel::syncBrowseChrome() {
   if (m_backButton != nullptr) {
     m_backButton->setVisible(!m_navStack.empty());
   }
+  syncCurrentColumn();
   if (m_favoriteCurrentButton != nullptr && m_config != nullptr) {
     const std::string current = currentWallpaperPathForSelection();
     const bool favorite = !current.empty() && m_config->isWallpaperFavorite(current);

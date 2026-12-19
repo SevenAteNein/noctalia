@@ -50,8 +50,8 @@ directory_dark = "/home/user/Wallpapers/Vertical/Dark"
 
 - With no wallpaper configured, Noctalia shows its bundled wallpaper. This fallback is never written to `settings.toml`, so a wallpaper declared later in `~/.config/noctalia/*.toml` still applies.
 - The picker shows thumbnails from the resolved folder and highlights the wallpaper on the selected monitor. In the **ALL** view it highlights the default wallpaper.
-- Selecting a monitor in the picker toolbar switches to that monitor's resolved folder, falling back to the global one.
-- Clicking a tile writes the path to `settings.toml` and applies it. With **ALL** selected, it applies to every monitor.
+- The picker's left column shows every monitor in its own shape with its wallpaper, arranged as the monitors are. Clicking one selects it and switches the grid to that monitor's resolved folder, falling back to the global one; **All** selects every monitor. Monitors that do not fit fade out at the right, and chevrons scroll the row.
+- Clicking a tile writes the path to `settings.toml` and applies it. With **All** selected, it applies to every monitor.
 - Picking a solid color stores a source path such as `color:#FF00FF` and uses the same transitions as images.
 - The picker's fill mode selector changes the global `fill_mode`, the same as the Settings entry.
 - Recursive scans (picker with **Flatten**, launcher provider, rotation with `recursive = true`) follow symlinks to folders. Each real folder is scanned once, so loops and duplicate links don't repeat images.
@@ -135,7 +135,7 @@ The wallpaper panel manages image favorites through tile stars; there is no sepa
 
 - Favorites appear at the **top of the browse grid** at the wallpaper root. Inside a subfolder, only favorites in that folder (or under it with **Flatten**) are pinned.
 - Solid `color:#RRGGBB` favorites can only be declared in config and appear only at the root. The panel can show and remove them but not create them.
-- The monitor selector (**ALL** or one output) works the same for favorites and browse entries.
+- The monitor selection (**All** or one monitor) works the same for favorites and browse entries.
 
 ```toml
 # One image and one color favorite
@@ -163,7 +163,7 @@ builtin_palette = "Noctalia"
 - Image paths may start with `~/` and use `$NAME` or `${NAME}` from Noctalia's environment; unset variables expand to nothing.
 - `XDG_PICTURES_DIR` is usually not exported, so prefer `~/Pictures/...` unless you set it yourself as an absolute path.
 - Paths expand at load and stay as written when the panel saves; images starred in the panel are saved with absolute paths.
-- The **Theme** and **Colors** row under the toolbar sets a live global theme override when no favorite is selected. With a favorite selected, it updates that favorite's preset and re-applies it.
+- The **Theme** controls in the picker's left column set a live global theme override when no favorite is selected. With a favorite selected, it updates that favorite's preset and re-applies it.
 - Starring an image saves only its path, unless it is the current wallpaper on the selected monitor: then the active `theme_mode`, `palette_source`, and palette are saved too.
 - Clicking a favorite applies its stored theme settings; a favorite without `theme_mode` or `palette_source` leaves those unchanged.
 

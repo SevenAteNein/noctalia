@@ -6,6 +6,7 @@
 #include "shell/controls/search_picker.h"
 #include "shell/panel/panel.h"
 #include "shell/wallpaper/panel/wallpaper_scanner.h"
+#include "shell/wallpaper/panel/wallpaper_screen_strip.h"
 #include "ui/controls/color_swatch_preview.h"
 
 #include <cstddef>
@@ -94,6 +95,11 @@ private:
   };
 
   void populateMonitorChoices();
+  // Picks where the grid applies (0 = every screen) and refreshes the grid for it.
+  void selectMonitorChoice(std::size_t index);
+  // The left column: the screens with their wallpapers, and the selection's name and target.
+  void syncCurrentColumn();
+  void syncPathLabel();
   void refreshVisibleEntries();
   void refreshScan();
   void onScanComplete();
@@ -156,7 +162,16 @@ private:
   Flex* m_tabRow = nullptr;
   Segmented* m_tabBar = nullptr;
   Flex* m_toolbar = nullptr;
-  Flex* m_themeRow = nullptr;
+  Flex* m_themeRow = nullptr; // the row with the folder path above the grid
+  Flex* m_currentColumn = nullptr;
+  Button* m_allScreensButton = nullptr;
+  Label* m_currentName = nullptr;
+  Label* m_currentTarget = nullptr;
+  Label* m_pathLabel = nullptr;
+  std::unique_ptr<WallpaperScreenStrip> m_screenStrip;
+  // The strip's screens as m_monitorChoices indices, left to right as the screens are arranged.
+  std::vector<std::size_t> m_stripChoices;
+  std::vector<std::string> m_stripState; // connector and wallpaper of each strip screen, as last shown
   Label* m_title = nullptr;
   Button* m_backButton = nullptr;
   Segmented* m_themeModeSegmented = nullptr;
