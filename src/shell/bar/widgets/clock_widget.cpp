@@ -10,12 +10,17 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 
 namespace {
   constexpr float kStackedPrimaryScale = 0.72F;
   constexpr float kStackedSecondaryScale = 0.62F;
   constexpr float kStackedPrimaryScaleNoCapsule = 0.80F;
   constexpr float kStackedSecondaryScaleNoCapsule = 0.72F;
+  constexpr float kExtraGap = 7.0F;             // on each side of an extra time's separator
+  constexpr float kExtraSeparatorWidth = 1.0F;
+  constexpr float kExtraSeparatorHeightRatio = 0.7F; // of the clock's height
+  constexpr float kExtraSeparatorAlpha = 0.4F;
 
   std::pair<std::string_view, std::string_view> splitFirstLine(std::string_view text) {
     const std::size_t newline = text.find('\n');
@@ -26,11 +31,51 @@ namespace {
   }
 } // namespace
 
+ClockWidget::ExtraZone ClockWidget::parseExtraZone(std::string_view entry) {
+  const auto trim = [](std::string_view s) {
+    while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) {
+      s.remove_prefix(1);
+    }
+    while (!s.empty() && (s.back() == ' ' || s.back() == '\t')) {
+      s.remove_suffix(1);
+    }
+    return s;
+  };
+  ExtraZone out;
+  if (const std::size_t eq = entry.find('='); eq != std::string_view::npos) {
+    out.name = std::string(trim(entry.substr(0, eq)));
+    out.zone = std::string(trim(entry.substr(eq + 1)));
+  } else {
+    out.zone = std::string(trim(entry));
+  }
+  if (out.name.empty()) {
+    // "America/New_York" -> "New York"
+    const std::size_t slash = out.zone.rfind('/');
+    out.name = slash == std::string::npos ? out.zone : out.zone.substr(slash + 1);
+    std::ranges::replace(out.name, '_', ' ');
+  }
+  return out;
+}
+
 ClockWidget::ClockWidget(wl_output* /*output*/, Options options)
     : m_format(std::move(options.format)), m_verticalFormat(std::move(options.verticalFormat)),
       m_tooltipFormat(std::move(options.tooltipFormat)), m_timezone(std::move(options.timezone)),
-      m_labelShowsSeconds(formatShowsSeconds(m_format) || formatShowsSeconds(m_verticalFormat)),
-      m_tooltipShowsSeconds(formatShowsSeconds(m_tooltipFormat)) {}
+      m_extraFormat(std::move(options.extraFormat)),
+      m_labelShowsSeconds(
+          formatShowsSeconds(m_format) || formatShowsSeconds(m_verticalFormat)
+          || (!options.extraTimezones.empty() && formatShowsSeconds(m_extraFormat))
+      ),
+      m_tooltipShowsSeconds(formatShowsSeconds(m_tooltipFormat)) {
+  for (const auto& entry : options.extraTimezones) {
+    auto zone = parseExtraZone(entry);
+    if (!zone.zone.empty() && isValidTimezone(zone.zone)) {
+      m_extraZones.push_back(std::move(zone));
+    }
+  }
+  if (m_extraFormat.empty()) {
+    m_extraFormat = std::string(splitFirstLine(m_format).first);
+  }
+}
 
 bool ClockWidget::wantsSecondTicks() const {
   if (m_labelShowsSeconds) {
@@ -119,6 +164,24 @@ void ClockWidget::create() {
       })
   );
 
+  m_extraViews.clear();
+  m_extraViews.reserve(m_extraZones.size());
+  for (std::size_t i = 0; i < m_extraZones.size(); ++i) {
+    auto& view = m_extraViews.emplace_back();
+    area->addChild(ui::box({.out = &view.separator, .width = kExtraSeparatorWidth, .visible = false}));
+    area->addChild(
+        ui::label({
+            .out = &view.label,
+            .fontSize = Style::fontSizeBody * fontScale(),
+            .fontWeight = labelFontWeight(),
+            .fontFamily = labelFontFamily(),
+            .fontFeatures = "tnum",
+            .maxLines = 1,
+            .visible = false,
+        })
+    );
+  }
+
   setRoot(std::move(area));
 }
 
@@ -191,6 +254,43 @@ void ClockWidget::doLayout(Renderer& renderer, float containerWidth, float conta
   } else {
     m_label->setPosition(0.0F, 0.0F);
   }
+
+  // Extra times follow on horizontal bars only; a vertical bar has no room across.
+  const bool showExtras = !m_isVertical;
+  if (showExtras && !m_extraViews.empty()) {
+    for (auto& view : m_extraViews) {
+      view.label->setColor(foreground);
+      view.label->setFontWeight(fontWeight);
+      view.label->setFontSize(Style::fontSizeBody * fontScale());
+      view.label->measure(renderer);
+      height = std::max(height, view.label->height());
+    }
+    ColorSpec separatorColor = foreground;
+    separatorColor.alpha *= kExtraSeparatorAlpha;
+    const float separatorHeight = std::round(height * kExtraSeparatorHeightRatio);
+    float x = width;
+    for (auto& view : m_extraViews) {
+      x += kExtraGap;
+      view.separator->setVisible(true);
+      view.separator->setFill(separatorColor);
+      view.separator->setSize(kExtraSeparatorWidth, separatorHeight);
+      view.separator->setPosition(std::round(x), std::round((height - separatorHeight) * 0.5F));
+      x += kExtraSeparatorWidth + kExtraGap;
+      view.label->setVisible(true);
+      view.label->setPosition(std::round(x), std::round((height - view.label->height()) * 0.5F));
+      x += view.label->width();
+    }
+    // The main time stays centred on the clock's own height.
+    if (!showSecondary) {
+      m_label->setPosition(0.0F, std::round((height - m_label->height()) * 0.5F));
+    }
+    width = x;
+  } else {
+    for (auto& view : m_extraViews) {
+      view.separator->setVisible(false);
+      view.label->setVisible(false);
+    }
+  }
   rootNode->setSize(width, height);
 }
 
@@ -221,6 +321,17 @@ void ClockWidget::doUpdate(Renderer& renderer) {
     m_lastSecondaryText = std::move(secondaryText);
     m_secondaryLabel->setText(m_lastSecondaryText);
     m_secondaryLabel->measure(renderer);
+  }
+
+  for (std::size_t i = 0; i < m_extraViews.size() && i < m_extraZones.size(); ++i) {
+    auto& view = m_extraViews[i];
+    const auto& zone = m_extraZones[i];
+    std::string extraText = zone.name + " " + formatTimezoneTime(m_extraFormat.c_str(), zone.zone);
+    if (extraText != view.lastText) {
+      view.lastText = std::move(extraText);
+      view.label->setText(view.lastText);
+      view.label->measure(renderer);
+    }
   }
 
   if (auto* area = static_cast<InputArea*>(root()); area != nullptr) {

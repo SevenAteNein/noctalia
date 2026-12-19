@@ -4782,6 +4782,14 @@
           "description": "Grow into an equal share of the start or end lane's free space; elsewhere the spacer keeps its length",
           "label": "Expand"
         },
+        "extra-format": {
+          "description": "Format of the extra times; leave empty to use the clock's own format",
+          "label": "Extra Time Format"
+        },
+        "extra-timezones": {
+          "description": "More times after the clock, each behind a thin line: an IANA zone (e.g. America/New_York), or Name=Zone to choose the name shown",
+          "label": "Extra Timezones"
+        },
         "focused-color": {
           "description": "Color role used for the focused workspace; fixed hex colors are also supported",
           "label": "Focused Color"

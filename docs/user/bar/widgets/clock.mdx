@@ -13,6 +13,8 @@ Displays the current time.
 | `vertical_format` | string | `""`       | Format used when the bar is vertical. When empty, falls back to `format` with `:` replaced by line breaks. Supports the same syntax as `format`.                                                                            |
 | `tooltip_format`  | string | `""`       | Optional format shown when mouse is hovered over the clock widget. This uses the same [date format tokens](/noctalia/configuration/date-format-tokens/) as format.                                                          |
 | `timezone`        | string | `""`       | Optional timezone identifier (e.g. `Europe/Berlin`, `UTC`) to use for this clock. If empty, uses the system's local time.                                                                                                   |
+| `extra_timezones` | list   | `[]`       | More times after the clock on horizontal bars, each behind a thin vertical line: an IANA zone (`America/New_York`, shown as "New York 08:15") or `Name=Zone` (`NYC=America/New_York`). Unknown zones are skipped.            |
+| `extra_format`    | string | `""`       | Format of the extra times. When empty, the first line of `format`.                                                                                                                                                         |
 
 ```toml
 [widget.clock]
@@ -28,4 +30,14 @@ format = "{:%-I:%M %p}"
 type   = "clock"
 format = "{:%H:%M:%S}"
 vertical_format = "{:%H\n%M\n%S}"
+```
+
+The extra times share the clock's click actions, so one click on any part of it does the same thing. With the World Clock plugin, for example:
+
+```toml
+[widget.clock]
+extra_timezones = [ "America/New_York", "Asia/Tokyo" ]
+
+[widget.clock.actions]
+left = "panel-toggle noctalia/world_clock:panel"
 ```

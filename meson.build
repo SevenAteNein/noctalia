@@ -1262,6 +1262,7 @@ if build_tests
     'cli_schema',
     'clipboard_service',
     'clipboard_storage_permissions',
+    'clock_extra_zones',
     'config_migration',
     'config_override_mutation',
     'config_path_resolution',

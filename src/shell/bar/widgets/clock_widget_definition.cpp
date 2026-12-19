@@ -19,6 +19,12 @@ const noctalia::bar::WidgetDefinition<ClockWidget::Options>& clockWidgetDefiniti
           field<&Options::timezone>({
               .key = "timezone",
           }),
+          field<&Options::extraTimezones>({
+              .key = "extra_timezones",
+          }),
+          field<&Options::extraFormat>({
+              .key = "extra_format",
+          }),
       },
   };
   return definition;

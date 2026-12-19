@@ -3457,6 +3457,14 @@
           "description": "Erlaube Mausrad- und Trackpad-Scrollaktionen auf diesem Widget",
           "label": "Scrollen aktivieren"
         },
+        "extra-format": {
+          "description": "Format der weiteren Uhrzeiten; leer lassen, um das Format der Uhr zu verwenden",
+          "label": "Format der weiteren Uhrzeiten"
+        },
+        "extra-timezones": {
+          "description": "Weitere Uhrzeiten nach der Uhr, jeweils hinter einem dünnen Strich: eine IANA-Zeitzone (z. B. America/New_York) oder Name=Zone für einen eigenen Namen",
+          "label": "Weitere Zeitzonen"
+        },
         "focused-color": {
           "description": "Farbe für den fokussierten Arbeitsbereich; feste Hex-Farben werden ebenfalls unterstützt",
           "label": "Fokus-Farbe"
