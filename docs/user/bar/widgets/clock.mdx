@@ -15,6 +15,8 @@ Displays the current time.
 | `timezone`        | string | `""`       | Optional timezone identifier (e.g. `Europe/Berlin`, `UTC`) to use for this clock. If empty, uses the system's local time.                                                                                                   |
 | `extra_timezones` | list   | `[]`       | More times after the clock on horizontal bars, each behind a thin vertical line: an IANA zone (`America/New_York`, shown as "New York 08:15") or `Name=Zone` (`NYC=America/New_York`). Unknown zones are skipped.            |
 | `extra_format`    | string | `""`       | Format of the extra times. When empty, the first line of `format`.                                                                                                                                                         |
+| `world_clock_zones` | bool | `false`    | Take the extra times from the World Clock plugin instead: the zones its panel shows on the bar (the eye toggle), in its order and with its names, updated within a second of a change. `extra_timezones` is used while World Clock is off. |
+| `extra_names`     | bool   | `true`     | Put each extra time's name before it.                                                                                                                                                                                      |
 
 ```toml
 [widget.clock]
@@ -36,8 +38,10 @@ The extra times share the clock's click actions, so one click on any part of it 
 
 ```toml
 [widget.clock]
-extra_timezones = [ "America/New_York", "Asia/Tokyo" ]
+world_clock_zones = true   # or: extra_timezones = [ "America/New_York", "Asia/Tokyo" ]
 
 [widget.clock.actions]
 left = "panel-toggle noctalia/world_clock:panel"
 ```
+
+With `world_clock_zones`, the World Clock plugin's own bar widget is no longer needed: its zones show on the clock, and the clock opens its panel.

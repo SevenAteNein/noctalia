@@ -3,6 +3,7 @@
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
+#include "scripting/plugin_state_store.h"
 #include "time/time_format.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <nlohmann/json.hpp>
 #include <ranges>
 
 namespace {
@@ -21,6 +23,8 @@ namespace {
   constexpr float kExtraSeparatorWidth = 1.0F;
   constexpr float kExtraSeparatorHeightRatio = 0.7F; // of the clock's height
   constexpr float kExtraSeparatorAlpha = 0.4F;
+  constexpr const char* kWorldClockPlugin = "noctalia/world_clock";
+  constexpr const char* kWorldClockZonesKey = "world_clock.zones";
 
   std::pair<std::string_view, std::string_view> splitFirstLine(std::string_view text) {
     const std::size_t newline = text.find('\n');
@@ -57,13 +61,42 @@ ClockWidget::ExtraZone ClockWidget::parseExtraZone(std::string_view entry) {
   return out;
 }
 
+std::optional<std::vector<ClockWidget::ExtraZone>> ClockWidget::parseWorldClockZones(std::string_view json) {
+  const auto value = nlohmann::json::parse(json, nullptr, /*allow_exceptions=*/false);
+  if (!value.is_array()) {
+    return std::nullopt;
+  }
+  std::vector<ExtraZone> zones;
+  for (const auto& row : value) {
+    if (!row.is_object()) {
+      continue;
+    }
+    const auto id = row.find("id");
+    if (id == row.end() || !id->is_string() || id->get<std::string>().empty()) {
+      continue;
+    }
+    if (const auto onBar = row.find("on_bar"); onBar != row.end() && onBar->is_boolean() && !onBar->get<bool>()) {
+      continue;
+    }
+    ExtraZone zone = parseExtraZone(id->get<std::string>());
+    if (const auto label = row.find("label"); label != row.end() && label->is_string()) {
+      if (auto text = label->get<std::string>(); !text.empty()) {
+        zone.name = std::move(text);
+      }
+    }
+    zones.push_back(std::move(zone));
+  }
+  return zones;
+}
+
 ClockWidget::ClockWidget(wl_output* /*output*/, Options options)
     : m_format(std::move(options.format)), m_verticalFormat(std::move(options.verticalFormat)),
       m_tooltipFormat(std::move(options.tooltipFormat)), m_timezone(std::move(options.timezone)),
-      m_extraFormat(std::move(options.extraFormat)),
+      m_extraFormat(std::move(options.extraFormat)), m_worldClockZones(options.worldClockZones),
+      m_extraNames(options.extraNames),
       m_labelShowsSeconds(
           formatShowsSeconds(m_format) || formatShowsSeconds(m_verticalFormat)
-          || (!options.extraTimezones.empty() && formatShowsSeconds(m_extraFormat))
+          || ((!options.extraTimezones.empty() || options.worldClockZones) && formatShowsSeconds(m_extraFormat))
       ),
       m_tooltipShowsSeconds(formatShowsSeconds(m_tooltipFormat)) {
   for (const auto& entry : options.extraTimezones) {
@@ -78,7 +111,8 @@ ClockWidget::ClockWidget(wl_output* /*output*/, Options options)
 }
 
 bool ClockWidget::wantsSecondTicks() const {
-  if (m_labelShowsSeconds) {
+  // World Clock's zones are looked at every second, so adding or hiding one shows at once.
+  if (m_labelShowsSeconds || m_worldClockZones) {
     return true;
   }
   // Tooltip text is only regenerated on update, so a seconds-bearing tooltip
@@ -164,9 +198,44 @@ void ClockWidget::create() {
       })
   );
 
+  setRoot(std::move(area));
   m_extraViews.clear();
-  m_extraViews.reserve(m_extraZones.size());
-  for (std::size_t i = 0; i < m_extraZones.size(); ++i) {
+  m_shownZones.clear();
+  m_lastWorldClockState.clear();
+}
+
+std::vector<ClockWidget::ExtraZone> ClockWidget::wantedZones() {
+  if (m_worldClockZones) {
+    // Re-parsed only when World Clock publishes something new.
+    const auto state = scripting::PluginStateStore::instance().get(kWorldClockPlugin, kWorldClockZonesKey);
+    if (state.has_value()) {
+      if (*state == m_lastWorldClockState) {
+        return m_shownZones;
+      }
+      m_lastWorldClockState = *state;
+      if (auto zones = parseWorldClockZones(*state); zones.has_value()) {
+        std::erase_if(*zones, [](const ExtraZone& zone) { return !isValidTimezone(zone.zone); });
+        return std::move(*zones);
+      }
+    }
+    // World Clock is off (or has published nothing yet): extra_timezones, if any.
+    m_lastWorldClockState.clear();
+  }
+  return m_extraZones;
+}
+
+void ClockWidget::rebuildExtraViews() {
+  auto* area = root();
+  if (area == nullptr) {
+    return;
+  }
+  for (auto& view : m_extraViews) {
+    (void)area->removeChild(view.separator);
+    (void)area->removeChild(view.label);
+  }
+  m_extraViews.clear();
+  m_extraViews.reserve(m_shownZones.size());
+  for (std::size_t i = 0; i < m_shownZones.size(); ++i) {
     auto& view = m_extraViews.emplace_back();
     area->addChild(ui::box({.out = &view.separator, .width = kExtraSeparatorWidth, .visible = false}));
     area->addChild(
@@ -181,8 +250,6 @@ void ClockWidget::create() {
         })
     );
   }
-
-  setRoot(std::move(area));
 }
 
 void ClockWidget::doLayout(Renderer& renderer, float containerWidth, float containerHeight) {
@@ -323,10 +390,17 @@ void ClockWidget::doUpdate(Renderer& renderer) {
     m_secondaryLabel->measure(renderer);
   }
 
-  for (std::size_t i = 0; i < m_extraViews.size() && i < m_extraZones.size(); ++i) {
+  if (auto zones = wantedZones(); zones != m_shownZones) {
+    m_shownZones = std::move(zones);
+    rebuildExtraViews();
+  }
+  for (std::size_t i = 0; i < m_extraViews.size() && i < m_shownZones.size(); ++i) {
     auto& view = m_extraViews[i];
-    const auto& zone = m_extraZones[i];
-    std::string extraText = zone.name + " " + formatTimezoneTime(m_extraFormat.c_str(), zone.zone);
+    const auto& zone = m_shownZones[i];
+    std::string extraText = formatTimezoneTime(m_extraFormat.c_str(), zone.zone);
+    if (m_extraNames) {
+      extraText = zone.name + " " + extraText;
+    }
     if (extraText != view.lastText) {
       view.lastText = std::move(extraText);
       view.label->setText(view.lastText);

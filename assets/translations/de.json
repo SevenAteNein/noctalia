@@ -3461,6 +3461,10 @@
           "description": "Format der weiteren Uhrzeiten; leer lassen, um das Format der Uhr zu verwenden",
           "label": "Format der weiteren Uhrzeiten"
         },
+        "extra-names": {
+          "description": "Den Namen vor jede weitere Uhrzeit setzen",
+          "label": "Namen der Zeitzonen anzeigen"
+        },
         "extra-timezones": {
           "description": "Weitere Uhrzeiten nach der Uhr, jeweils hinter einem dünnen Strich: eine IANA-Zeitzone (z. B. America/New_York) oder Name=Zone für einen eigenen Namen",
           "label": "Weitere Zeitzonen"
@@ -3893,6 +3897,10 @@
         "workspace-label-placement": {
           "description": "Ecke, am Rand zentriert oder innerhalb der Kapsel",
           "label": "Platzierung der Arbeitsbereichsbeschriftung"
+        },
+        "world-clock-zones": {
+          "description": "Die Zeitzonen des Weltuhr-Plugins, die in der Leiste stehen sollen, live nach der Uhr anzeigen, statt der weiteren Zeitzonen",
+          "label": "Zeitzonen der Weltuhr"
         }
       },
       "types": {

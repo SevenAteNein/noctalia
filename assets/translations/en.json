@@ -4786,6 +4786,10 @@
           "description": "Format of the extra times; leave empty to use the clock's own format",
           "label": "Extra Time Format"
         },
+        "extra-names": {
+          "description": "Put each extra time's name before it",
+          "label": "Show Zone Names"
+        },
         "extra-timezones": {
           "description": "More times after the clock, each behind a thin line: an IANA zone (e.g. America/New_York), or Name=Zone to choose the name shown",
           "label": "Extra Timezones"
@@ -5309,6 +5313,10 @@
           "all": "All Monitors",
           "description": "Choose which monitors' workspaces appear in this widget, in order. Leave empty to show only the workspaces from the monitor hosting the bar",
           "label": "Workspace Monitors"
+        },
+        "world-clock-zones": {
+          "description": "Show the World Clock plugin's zones that are on the bar after the clock, live, instead of Extra Timezones",
+          "label": "World Clock Zones"
         }
       },
       "types": {
