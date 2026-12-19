@@ -846,6 +846,8 @@ namespace settings {
       text->addChild(std::move(actions));
       card->addChild(std::move(text));
 
+      // A line's worth of room between the description above and the card.
+      block->addChild(ui::box({.height = Style::fontSizeBody * 1.4F * scale}));
       block->addChild(std::move(card));
       section.addChild(std::move(block));
     };
