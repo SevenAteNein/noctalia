@@ -7,6 +7,7 @@
 #include "shell/wayland/wayland_toplevels.h"
 #include "system/app_identity.h"
 #include "util/string_utils.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -83,6 +84,17 @@ namespace {
 
 namespace shell::dock {
 
+  ScreenDirection screenDirection(const WaylandOutput& from, const WaylandOutput& to) {
+    // Twice the centres, to stay in integers.
+    const auto centre = [](std::int32_t pos, std::int32_t size) { return 2 * static_cast<std::int64_t>(pos) + size; };
+    const std::int64_t dx = centre(to.logicalX, to.logicalWidth) - centre(from.logicalX, from.logicalWidth);
+    const std::int64_t dy = centre(to.logicalY, to.logicalHeight) - centre(from.logicalY, from.logicalHeight);
+    if ((dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy)) {
+      return dx < 0 ? ScreenDirection::Left : ScreenDirection::Right;
+    }
+    return dy < 0 ? ScreenDirection::Up : ScreenDirection::Down;
+  }
+
   wl_output* dockFilterOutput(const DockConfig& cfg, wl_output* instanceOutput) {
     if (!cfg.activeMonitorOnly) {
       return nullptr;
@@ -115,6 +127,30 @@ namespace shell::dock {
   }
 
   namespace {
+
+    bool isMinimized(const ToplevelInfo& window) {
+      return window.minimizeState.has_value() && window.minimizeState->minimized;
+    }
+
+    // Asks for the item's windows once per screen, so each window is counted on the screen it is on.
+    // Windows on no announced screen are left out.
+    void countWindowsPerScreen(CompositorPlatform& platform, wl_output* dockOutput, DockItemModel& item) {
+      const WaylandOutput* here = dockOutput != nullptr ? platform.findOutputByWl(dockOutput) : nullptr;
+      for (const auto& screen : platform.outputs()) {
+        if (screen.output == nullptr) {
+          continue;
+        }
+        for (const auto& window : windowsForDockItem(platform, item, screen.output)) {
+          if (isMinimized(window)) {
+            ++item.minimizedAnywhere;
+          } else if (here == nullptr || screen.output == dockOutput) {
+            ++item.openHere;
+          } else {
+            ++item.openElsewhere[static_cast<std::size_t>(screenDirection(*here, screen))];
+          }
+        }
+      }
+    }
 
     bool
     alreadyListsResolvedEntry(const std::vector<DesktopEntry>& entries, const app_identity::ResolvedRunningApp& run) {
@@ -201,6 +237,9 @@ namespace shell::dock {
       dockItem.allMinimized = !windows.empty() && dockItem.minimizedCount == windows.size();
       if (dockItem.allMinimized) {
         dockItem.active = false;
+      }
+      if (deps.config.showOtherScreens) {
+        countWindowsPerScreen(deps.platform, deps.output, dockItem);
       }
       snapshot.items.push_back(std::move(dockItem));
     }

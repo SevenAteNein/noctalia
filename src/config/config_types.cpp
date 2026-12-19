@@ -781,6 +781,12 @@ DockConfig resolveDockMonitorOverride(const DockConfig& base, const DockMonitorO
   if (override.showDots) {
     resolved.showDots = *override.showDots;
   }
+  if (override.showOtherScreens) {
+    resolved.showOtherScreens = *override.showOtherScreens;
+  }
+  if (override.pinnedSeparator) {
+    resolved.pinnedSeparator = *override.pinnedSeparator;
+  }
   if (override.showInstanceCount) {
     resolved.showInstanceCount = *override.showInstanceCount;
   }

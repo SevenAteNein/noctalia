@@ -19,12 +19,14 @@
 #include "system/icon_resolver.h"
 #include "system/internal_app_metadata.h"
 #include "ui/builders.h"
+#include "ui/controls/glyph.h"
 #include "ui/controls/image.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "ui/surface_shadow.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -47,6 +49,12 @@ namespace {
   constexpr float kDotGap = 3.0F;
   constexpr float kMinimizedIndicatorLength = 12.0F;
   constexpr float kMinimizedIndicatorThickness = 2.0F;
+  constexpr float kMinimizedLineGap = 1.0F;
+  constexpr float kChevronSizeRatio = 0.2F; // of the icon size
+  constexpr float kChevronMinSize = 9.0F;
+  constexpr float kChevronStep = 0.45F; // chevrons of one direction overlap, like a guillemet
+  constexpr float kSeparatorThickness = 2.0F;
+  constexpr float kSeparatorLengthRatio = 0.5F; // of the cell
   constexpr float kCellPad = 6.0F;
   constexpr float kLauncherGlyphSizeRatio = 0.8F;
   constexpr float kHoverZoomLerp = 0.28F;
@@ -734,6 +742,61 @@ namespace shell::dock {
           })
       );
 
+      if (cfg.showOtherScreens) {
+        static constexpr std::array<std::string_view, 4> kChevronGlyphs{
+            "chevron-left", "chevron-right", "chevron-up", "chevron-down"
+        };
+        const float chevron = std::max(kChevronMinSize, std::round(iSize * kChevronSizeRatio));
+        for (std::size_t direction = 0; direction < item.chevrons.size(); ++direction) {
+          for (auto& chevronNode : item.chevrons[direction]) {
+            chevronNode = static_cast<Glyph*>(areaNode->addChild(
+                ui::glyph({
+                    .glyph = std::string(kChevronGlyphs[direction]),
+                    .glyphSize = chevron,
+                    .color = colorSpecFromRole(ColorRole::Secondary),
+                    .width = chevron,
+                    .height = chevron,
+                    .visible = false,
+                    .participatesInLayout = false,
+                })
+            ));
+          }
+        }
+        for (auto& line : item.minimizedLines) {
+          line = static_cast<Box*>(areaNode->addChild(
+              ui::box({
+                  .fill = colorSpecFromRole(ColorRole::Secondary),
+                  .radius = kMinimizedIndicatorThickness * 0.5F,
+                  .width = vert ? kMinimizedIndicatorThickness : kMinimizedIndicatorLength,
+                  .height = vert ? kMinimizedIndicatorLength : kMinimizedIndicatorThickness,
+                  .visible = false,
+                  .participatesInLayout = false,
+              })
+          ));
+        }
+      }
+
+      // The first item after the pinned ones draws the separator in the gap before itself, so the
+      // row and the dock's size stay as they are, and the line moves along with the item.
+      if (cfg.pinnedSeparator && !instance.pinnedEntries.empty() && itemIndex == instance.pinnedEntries.size()) {
+        const float length = std::round(cellCross * kSeparatorLengthRatio);
+        const float main = -std::round((static_cast<float>(cfg.itemSpacing) + kSeparatorThickness) * 0.5F);
+        const float cross = std::round((cellCross - length) * 0.5F);
+        areaNode->addChild(
+            ui::box({
+                .out = &item.separator,
+                .fill = colorSpecFromRole(ColorRole::OnSurfaceVariant, 0.45F),
+                .radius = kSeparatorThickness * 0.5F,
+                .width = vert ? length : kSeparatorThickness,
+                .height = vert ? kSeparatorThickness : length,
+                .participatesInLayout = false,
+                .configure = [vert, main, cross](Box& box) {
+                  box.setPosition(vert ? cross : main, vert ? main : cross);
+                },
+            })
+        );
+      }
+
       if (cfg.showInstanceCount) {
         const float bd = std::max(kBadgeMinSize, iSize * kBadgeSizeRatio);
 
@@ -884,6 +947,126 @@ namespace shell::dock {
     }
   }
 
+  namespace {
+
+    // show_other_screens, along the item's outer edge: a line per minimised window (any screen),
+    // stacked from the edge inwards; inside them one row of, in order along the dock, the chevrons
+    // pointing towards its start, a dot per window open on this screen, and the other chevrons.
+    void layoutScreenIndicators(DockItemView& item, const DockItemModel& model, const DockConfig& cfg) {
+      const DockEdge edge = cfg.position;
+      const bool vert = shell::dock::isVerticalEdge(edge);
+      const bool outerAtStart = edge == DockEdge::Top || edge == DockEdge::Left;
+      const auto iSize = static_cast<float>(cfg.iconSize);
+      const float cellMain = iSize + 2.0F * kCellPad;
+      const float dot = std::max(kDotMinSize, std::round(iSize * kDotSizeRatio));
+      const float chevron = std::max(kChevronMinSize, std::round(iSize * kChevronSizeRatio));
+      const ColorSpec color = colorSpecFromRole(model.active ? ColorRole::Primary : ColorRole::Secondary);
+
+      // Positions along the main axis and across it (measured from the cell's start) to x/y.
+      const auto place = [vert](Node* node, float main, float cross) {
+        node->setPosition(std::round(vert ? cross : main), std::round(vert ? main : cross));
+      };
+      // Distance from the outer edge to a cross offset of something `size` thick.
+      const auto fromOuter = [outerAtStart, cellMain](float inset, float size) {
+        return outerAtStart ? inset : cellMain - inset - size;
+      };
+
+      const std::size_t lineCount = std::min(model.minimizedAnywhere, item.minimizedLines.size());
+      for (std::size_t i = 0; i < item.minimizedLines.size(); ++i) {
+        Box* line = item.minimizedLines[i];
+        if (line == nullptr) {
+          continue;
+        }
+        line->setVisible(i < lineCount);
+        if (i < lineCount) {
+          const float inset = 1.0F + static_cast<float>(i) * (kMinimizedIndicatorThickness + kMinimizedLineGap);
+          place(
+              line, std::round((cellMain - kMinimizedIndicatorLength) * 0.5F),
+              fromOuter(inset, kMinimizedIndicatorThickness)
+          );
+        }
+      }
+
+      // The row of dots and chevrons sits inside the lines.
+      const float rowInset =
+          1.0F + static_cast<float>(lineCount) * (kMinimizedIndicatorThickness + kMinimizedLineGap);
+      const float rowCentre = outerAtStart ? rowInset + dot * 0.5F : cellMain - rowInset - dot * 0.5F;
+
+      const auto chevronCount = [&](ScreenDirection direction) {
+        return std::min(model.openElsewhere[static_cast<std::size_t>(direction)], kDockMaxChevrons);
+      };
+      const ScreenDirection towardsStart = vert ? ScreenDirection::Up : ScreenDirection::Left;
+      const std::array<ScreenDirection, 3> others = vert
+          ? std::array{ScreenDirection::Down, ScreenDirection::Left, ScreenDirection::Right}
+          : std::array{ScreenDirection::Right, ScreenDirection::Up, ScreenDirection::Down};
+      const std::size_t dotCount = std::min(model.openHere, item.dotIndicators.size());
+
+      // Lengths of the groups along the dock, and the gaps between non-empty ones.
+      const auto chevronGroupLength = [&](std::size_t n) {
+        return n == 0 ? 0.0F : chevron + chevron * kChevronStep * static_cast<float>(n - 1);
+      };
+      std::vector<float> groups;
+      groups.push_back(chevronGroupLength(chevronCount(towardsStart)));
+      groups.push_back(
+          dotCount == 0 ? 0.0F : dot * static_cast<float>(dotCount) + kDotGap * static_cast<float>(dotCount - 1)
+      );
+      for (const auto direction : others) {
+        groups.push_back(chevronGroupLength(chevronCount(direction)));
+      }
+      float total = 0.0F;
+      std::size_t nonEmpty = 0;
+      for (const float length : groups) {
+        if (length > 0.0F) {
+          total += length;
+          ++nonEmpty;
+        }
+      }
+      if (nonEmpty > 1) {
+        total += kDotGap * static_cast<float>(nonEmpty - 1);
+      }
+      float cursor = std::round((cellMain - total) * 0.5F);
+
+      const auto layChevrons = [&](ScreenDirection direction) {
+        auto& nodes = item.chevrons[static_cast<std::size_t>(direction)];
+        const std::size_t n = chevronCount(direction);
+        for (std::size_t i = 0; i < nodes.size(); ++i) {
+          Glyph* node = nodes[i];
+          if (node == nullptr) {
+            continue;
+          }
+          node->setVisible(i < n);
+          if (i < n) {
+            node->setColor(color);
+            place(node, cursor + static_cast<float>(i) * chevron * kChevronStep, rowCentre - chevron * 0.5F);
+          }
+        }
+        if (n > 0) {
+          cursor += chevronGroupLength(n) + kDotGap;
+        }
+      };
+
+      layChevrons(towardsStart);
+      for (std::size_t i = 0; i < item.dotIndicators.size(); ++i) {
+        Box* dotNode = item.dotIndicators[i];
+        if (dotNode == nullptr) {
+          continue;
+        }
+        dotNode->setVisible(i < dotCount);
+        if (i < dotCount) {
+          dotNode->setFill(color);
+          place(dotNode, cursor + static_cast<float>(i) * (dot + kDotGap), rowCentre - dot * 0.5F);
+        }
+      }
+      if (dotCount > 0) {
+        cursor += groups[1] + kDotGap;
+      }
+      for (const auto direction : others) {
+        layChevrons(direction);
+      }
+    }
+
+  } // namespace
+
   void updateVisuals(DockInstance& instance, DockItemSceneDependencies deps, const DockSnapshot& snapshot) {
     if (instance.surface == nullptr) {
       return;
@@ -960,10 +1143,13 @@ namespace shell::dock {
         }
       }
       if (item.minimizedIndicator != nullptr) {
-        item.minimizedIndicator->setVisible(model.allMinimized);
+        // With show_other_screens, a line per minimised window takes its place.
+        item.minimizedIndicator->setVisible(model.allMinimized && !cfg.showOtherScreens);
       }
 
-      if (cfg.showDots) {
+      if (cfg.showOtherScreens) {
+        layoutScreenIndicators(item, model, cfg);
+      } else if (cfg.showDots) {
         const std::size_t dotCount = model.allMinimized ? 0 : std::min<std::size_t>(count, 3);
         const auto iSize = static_cast<float>(cfg.iconSize);
         const float cellMain = iSize + 2.0F * kCellPad;

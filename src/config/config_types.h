@@ -740,6 +740,8 @@ struct DockMonitorOverride {
   std::optional<float> activeOpacity;
   std::optional<float> inactiveOpacity;
   std::optional<bool> showDots;
+  std::optional<bool> showOtherScreens;
+  std::optional<bool> pinnedSeparator;
   std::optional<bool> showInstanceCount;
   std::optional<DockLauncherPosition> launcherPosition;
   std::optional<std::string> launcherIcon;
@@ -790,6 +792,10 @@ struct DockConfig {
   float iconSaturation = 1.0F;      // app icon saturation (0 = grayscale)
   bool colorizeIcons = false;
   bool showDots = false;         // show optional running window dots below app icons
+  // Beside the dots, a chevron per window on another screen, pointing towards that screen; and a
+  // line per minimised window, on any screen, stacked.
+  bool showOtherScreens = false;
+  bool pinnedSeparator = false;  // a short line between the pinned apps and the other running ones
   bool showInstanceCount = true; // show a badge with count when app has >1 window
   DockLauncherPosition launcherPosition = DockLauncherPosition::None;
   std::string launcherIcon = "grid-dots";   // Tabler glyph name

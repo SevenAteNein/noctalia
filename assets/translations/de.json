@@ -2007,6 +2007,10 @@
           "description": "Desktop-Eintrag-IDs der an das Dock angehefteten Apps",
           "label": "Angeheftete Apps"
         },
+        "pinned-separator": {
+          "description": "Ein Strich trennt die angehefteten Apps von den übrigen laufenden",
+          "label": "Trennlinie nach angehefteten Apps"
+        },
         "position": {
           "description": "An welchem Bildschirmrand das Dock sitzt"
         },
@@ -2023,6 +2027,10 @@
         "show-instance-count": {
           "description": "Zeige ein Badge mit der Anzahl offener Instanzen",
           "label": "Instanzanzahl anzeigen"
+        },
+        "show-other-screens": {
+          "description": "Ein Pfeil zeigt zum Bildschirm jedes Fensters, das eine App anderswo hat; jedes minimierte Fenster bekommt einen eigenen Strich",
+          "label": "Andere Bildschirme anzeigen"
         },
         "show-running": {
           "description": "Zeige laufende Anwendungen, die nicht angeheftet sind",

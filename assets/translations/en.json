@@ -2453,6 +2453,10 @@
           "description": "Desktop entry IDs of apps pinned to the dock",
           "label": "Pinned Apps"
         },
+        "pinned-separator": {
+          "description": "Draw a line between pinned apps and other running apps",
+          "label": "Pinned Separator"
+        },
         "position": {
           "description": "Which screen edge the dock sits on"
         },
@@ -2469,6 +2473,10 @@
         "show-instance-count": {
           "description": "Show a badge with the number of open instances",
           "label": "Show Instance Count"
+        },
+        "show-other-screens": {
+          "description": "Point a chevron towards the screen of each window an app has elsewhere, and stack a line for each minimized window",
+          "label": "Show Other Screens"
         },
         "show-running": {
           "description": "Show running applications that are not pinned",

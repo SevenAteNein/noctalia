@@ -2,6 +2,7 @@
 
 #include "system/desktop_entry.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -12,9 +13,16 @@ class CompositorPlatform;
 struct DockConfig;
 struct ToplevelIconPixels;
 struct ToplevelInfo;
+struct WaylandOutput;
 struct wl_output;
 
 namespace shell::dock {
+
+  // Where another screen lies, seen from the dock's: the axis along which their centres are
+  // further apart decides.
+  enum class ScreenDirection : std::uint8_t { Left = 0, Right = 1, Up = 2, Down = 3 };
+  inline constexpr std::size_t kScreenDirectionCount = 4;
+  [[nodiscard]] ScreenDirection screenDirection(const WaylandOutput& from, const WaylandOutput& to);
 
   struct DockItemModel {
     DesktopEntry entry;
@@ -30,6 +38,11 @@ namespace shell::dock {
     std::size_t instanceCount = 0;
     std::size_t minimizedCount = 0;
     bool allMinimized = false;
+    // With show_other_screens: windows not minimised on the dock's screen, those on other screens
+    // by the direction of their screen, and the minimised ones on every screen.
+    std::size_t openHere = 0;
+    std::array<std::size_t, kScreenDirectionCount> openElsewhere{};
+    std::size_t minimizedAnywhere = 0;
   };
 
   struct DockSnapshot {

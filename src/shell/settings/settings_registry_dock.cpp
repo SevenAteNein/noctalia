@@ -89,6 +89,16 @@ namespace settings::registry {
           "running dots"
       ));
       entries.push_back(makeEntry(
+          SettingsSection::Dock, "behavior", tr("settings.schema.dock.show-other-screens.label"),
+          tr("settings.schema.dock.show-other-screens.description"), path("show_other_screens"),
+          ToggleSetting{dock.showOtherScreens}, "chevrons monitors displays minimized minimised windows"
+      ));
+      entries.push_back(makeEntry(
+          SettingsSection::Dock, "behavior", tr("settings.schema.dock.pinned-separator.label"),
+          tr("settings.schema.dock.pinned-separator.description"), path("pinned_separator"),
+          ToggleSetting{dock.pinnedSeparator}, "divider pinned running"
+      ));
+      entries.push_back(makeEntry(
           SettingsSection::Dock, "behavior", tr("settings.schema.dock.show-instance-count.label"),
           tr("settings.schema.dock.show-instance-count.description"), path("show_instance_count"),
           ToggleSetting{dock.showInstanceCount}, "badge windows"

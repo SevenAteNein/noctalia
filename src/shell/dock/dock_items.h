@@ -12,6 +12,7 @@
 class Box;
 class ConfigService;
 class Flex;
+class Glyph;
 class IconResolver;
 class Image;
 class InputArea;
@@ -25,10 +26,19 @@ namespace shell::dock {
   struct DockInstance;
   struct DockSnapshot;
 
+  // show_other_screens: at most this many chevrons per direction and stacked minimised lines.
+  inline constexpr std::size_t kDockMaxChevrons = 3;
+  inline constexpr std::size_t kDockMaxMinimizedLines = 3;
+
   struct DockItemView {
     InputArea* area = nullptr;
     std::array<Box*, 3> dotIndicators{};
     Box* minimizedIndicator = nullptr;
+    // show_other_screens: chevrons by ScreenDirection (left, right, up, down), and the minimised lines.
+    std::array<std::array<Glyph*, kDockMaxChevrons>, 4> chevrons{};
+    std::array<Box*, kDockMaxMinimizedLines> minimizedLines{};
+    // pinned_separator: drawn by the first unpinned item, in the gap before it.
+    Box* separator = nullptr;
     Box* badge = nullptr;
     Label* badgeLabel = nullptr;
     std::string tooltipText;
