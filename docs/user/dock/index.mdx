@@ -114,7 +114,7 @@ pinned = ["firefox", "code", "kitty"]
 | `show_instance_count`                                                              | bool   | `true`            | Badge with the window count when an app has 2+ windows.                                                                                               |
 | `show_dots`                                                                        | bool   | `false`           | Running-window dots below icons.                                                                                                                      |
 | `show_other_screens`                                                               | bool   | `false`           | Dots only for windows on the dock's screen; a chevron towards another screen for each window there; a stacked line per minimised window. See [Windows on other screens](#windows-on-other-screens). |
-| `pinned_separator`                                                                 | bool   | `false`           | A short line between the pinned apps and the other running apps.                                                                                     |
+| `pinned_separator`                                                                 | bool   | `false`           | A short line between the pinned apps and the other running apps, with twice the usual room on each side.                                                                                     |
 
 ### Launcher button
 
@@ -200,7 +200,7 @@ Minimise features need a compositor backend that reports window state; no config
 With `show_other_screens = true`, the marks along each icon's outer edge say where its windows are:
 
 - a **dot** for each window open on the dock's own screen (at most three);
-- a **chevron** for each window open on another screen, pointing towards that screen (at most three per direction). Chevrons towards the start of the dock come before the dots, the others after them. The direction is the one in which the other screen's centre is furthest from this one's;
+- a **chevron** for each window open on another screen, pointing towards that screen (at most three per direction). There are eight directions: straight when the line between the two screens' centres is within 22.5° of horizontal or vertical, diagonal otherwise. Chevrons leaning towards the start of the dock come before the dots, the others after them;
 - a **line** for each minimised window, on any screen, stacked from the edge inwards (at most three). The single dash for "all minimised" is not drawn then.
 
 Apps open only on another screen still need to be pinned to appear when `active_monitor_only` is on.

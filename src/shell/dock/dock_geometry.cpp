@@ -10,6 +10,7 @@ namespace shell::dock {
   namespace {
 
     constexpr std::int32_t kCellPad = 6;
+    constexpr std::int32_t kSeparatorThickness = 2; // as in dock_items.cpp
     constexpr std::int32_t kAutoHideTriggerPx = 2;
     // A non-integer output scale can round the flush edge a device pixel short of the output and
     // leave a visible gap. One logical pixel of overlap covers it. At integer scales the edge
@@ -178,13 +179,23 @@ namespace shell::dock {
     }
   }
 
-  std::int32_t dockContentSize(const DockConfig& cfg, std::size_t itemCount) {
+  std::int32_t dockContentSize(const DockConfig& cfg, std::size_t itemCount, std::int32_t extraMain) {
     const auto n = static_cast<std::int32_t>(itemCount);
     const std::int32_t cellSize = cfg.iconSize + kCellPad * 2;
     if (n == 0) {
       return cellSize + cfg.mainAxisPadding * 2;
     }
-    return n * cellSize + std::max(0, n - 1) * cfg.itemSpacing + cfg.mainAxisPadding * 2;
+    return n * cellSize + std::max(0, n - 1) * cfg.itemSpacing + cfg.mainAxisPadding * 2 + extraMain;
+  }
+
+  // Icon to line was kCellPad + (gap - line) / 2; with the spacer it is twice that.
+  std::int32_t dockSeparatorSpacerLength() { return 2 * kCellPad - kSeparatorThickness; }
+
+  std::int32_t dockSeparatorExtraLength(const DockConfig& cfg, std::size_t pinnedCount, std::size_t itemCount) {
+    if (!cfg.pinnedSeparator || pinnedCount == 0 || itemCount <= pinnedCount) {
+      return 0;
+    }
+    return dockSeparatorSpacerLength() + cfg.itemSpacing;
   }
 
   std::int32_t dockThickness(const DockConfig& cfg) { return cfg.iconSize + kCellPad * 2 + cfg.crossAxisPadding * 2; }
@@ -305,7 +316,8 @@ namespace shell::dock {
   }
 
   DockPanelGeometry computePanelGeometry(
-      const DockConfig& cfg, const ShadowStyle& shadow, float surfaceW, float surfaceH, std::size_t itemCount
+      const DockConfig& cfg, const ShadowStyle& shadow, float surfaceW, float surfaceH, std::size_t itemCount,
+      std::int32_t extraMain
   ) {
     const DockEdge edge = cfg.position;
     const bool vertical = isVerticalEdge(edge);
@@ -335,7 +347,7 @@ namespace shell::dock {
         }
       }
       const float maxSpan = std::max(0.0F, surfaceW - bleedL - bleedR - insetL - insetR - mainPad * 2.0F);
-      const auto contentSpan = static_cast<float>(dockContentSize(cfg, itemCount));
+      const auto contentSpan = static_cast<float>(dockContentSize(cfg, itemCount, extraMain));
       const float panelW = std::min(maxSpan, contentSpan);
       const float panelX = bleedL + insetL + mainPad + (maxSpan - panelW) * 0.5F;
       return DockPanelGeometry{
@@ -355,7 +367,7 @@ namespace shell::dock {
       }
     }
     const float maxSpan = std::max(0.0F, surfaceH - bleedU - bleedD - insetT - insetB - mainPad * 2.0F);
-    const auto contentSpan = static_cast<float>(dockContentSize(cfg, itemCount));
+    const auto contentSpan = static_cast<float>(dockContentSize(cfg, itemCount, extraMain));
     const float panelH = std::min(maxSpan, contentSpan);
     const float panelY = bleedU + insetT + mainPad + (maxSpan - panelH) * 0.5F;
     return DockPanelGeometry{

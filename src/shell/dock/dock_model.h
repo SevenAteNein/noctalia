@@ -18,10 +18,19 @@ struct wl_output;
 
 namespace shell::dock {
 
-  // Where another screen lies, seen from the dock's: the axis along which their centres are
-  // further apart decides.
-  enum class ScreenDirection : std::uint8_t { Left = 0, Right = 1, Up = 2, Down = 3 };
-  inline constexpr std::size_t kScreenDirectionCount = 4;
+  // Where another screen lies, seen from the dock's: the angle from its centre to the other's, in
+  // eight 45° sectors (straight within 22.5° of an axis, diagonal otherwise).
+  enum class ScreenDirection : std::uint8_t {
+    Left = 0,
+    Right = 1,
+    Up = 2,
+    Down = 3,
+    UpLeft = 4,
+    UpRight = 5,
+    DownLeft = 6,
+    DownRight = 7,
+  };
+  inline constexpr std::size_t kScreenDirectionCount = 8;
   [[nodiscard]] ScreenDirection screenDirection(const WaylandOutput& from, const WaylandOutput& to);
 
   struct DockItemModel {

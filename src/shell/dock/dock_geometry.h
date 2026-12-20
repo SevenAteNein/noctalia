@@ -41,7 +41,13 @@ namespace shell::dock {
   std::uint32_t positionToAnchor(DockEdge edge);
   bool isVerticalEdge(DockEdge edge);
   void shiftAlongEdge(DockEdge edge, float& x, float& y, float amount);
-  std::int32_t dockContentSize(const DockConfig& cfg, std::size_t itemCount);
+  // `extraMain`: room along the dock beyond the items and their gaps (the pinned separator's).
+  std::int32_t dockContentSize(const DockConfig& cfg, std::size_t itemCount, std::int32_t extraMain = 0);
+  // pinned_separator: an empty piece of the row put between the pinned and the other items. With
+  // the row's gap on both of its sides, it doubles the room between the line and the icons.
+  std::int32_t dockSeparatorSpacerLength();
+  // What that piece adds to the row: its length and one more gap, or 0 when there is no line.
+  std::int32_t dockSeparatorExtraLength(const DockConfig& cfg, std::size_t pinnedCount, std::size_t itemCount);
   std::int32_t dockThickness(const DockConfig& cfg);
   // Extra cross-axis surface padding so magnified icons (and badges) are not clipped.
   std::int32_t dockHoverZoomCrossPad(const DockConfig& cfg);
@@ -63,7 +69,8 @@ namespace shell::dock {
       std::int32_t outputLogicalHeight
   );
   DockPanelGeometry computePanelGeometry(
-      const DockConfig& cfg, const ShadowStyle& shadow, float surfaceW, float surfaceH, std::size_t itemCount
+      const DockConfig& cfg, const ShadowStyle& shadow, float surfaceW, float surfaceH, std::size_t itemCount,
+      std::int32_t extraMain = 0
   );
   std::pair<float, float> computeHiddenSlideDelta(
       const DockConfig& cfg, const ShadowStyle& shadow, float surfaceW, float surfaceH, const DockPanelGeometry& panel

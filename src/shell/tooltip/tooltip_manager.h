@@ -49,6 +49,13 @@ private:
     std::uint32_t h = 0;
   };
 
+  // The side of the tooltip its pointer sits on (InputArea::setTooltipPointer), if it has one.
+  enum class PointerSide : std::uint8_t { None, Top, Bottom, Left, Right };
+  // Room the pointer takes on its side, at the current UI scale.
+  float pointerExtent() const;
+  // A content size grown by the pointer's room.
+  Size withPointer(Size size) const;
+
   void showPopup();
   void handleHoverChange(InputArea* area);
   void scheduleRetargetPopup();
@@ -81,6 +88,7 @@ private:
   std::unordered_set<std::string> m_suppressedBarTooltipPanels;
 
   TooltipContent m_pendingContent;
+  PointerSide m_pointerSide = PointerSide::None;
   zwlr_layer_surface_v1* m_pendingLayerParent = nullptr;
   xdg_surface* m_pendingXdgParent = nullptr;
   wl_output* m_pendingOutput = nullptr;

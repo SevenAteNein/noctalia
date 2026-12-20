@@ -89,10 +89,19 @@ namespace shell::dock {
     const auto centre = [](std::int32_t pos, std::int32_t size) { return 2 * static_cast<std::int64_t>(pos) + size; };
     const std::int64_t dx = centre(to.logicalX, to.logicalWidth) - centre(from.logicalX, from.logicalWidth);
     const std::int64_t dy = centre(to.logicalY, to.logicalHeight) - centre(from.logicalY, from.logicalHeight);
-    if ((dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy)) {
+    const double ax = static_cast<double>(dx < 0 ? -dx : dx);
+    const double ay = static_cast<double>(dy < 0 ? -dy : dy);
+    constexpr double kTan22_5 = 0.41421356237309503; // tan(22.5°): the sector boundary
+    if (ay <= ax * kTan22_5) {
       return dx < 0 ? ScreenDirection::Left : ScreenDirection::Right;
     }
-    return dy < 0 ? ScreenDirection::Up : ScreenDirection::Down;
+    if (ax <= ay * kTan22_5) {
+      return dy < 0 ? ScreenDirection::Up : ScreenDirection::Down;
+    }
+    if (dy < 0) {
+      return dx < 0 ? ScreenDirection::UpLeft : ScreenDirection::UpRight;
+    }
+    return dx < 0 ? ScreenDirection::DownLeft : ScreenDirection::DownRight;
   }
 
   wl_output* dockFilterOutput(const DockConfig& cfg, wl_output* instanceOutput) {

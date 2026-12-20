@@ -168,6 +168,10 @@ public:
   void setTooltipAnchorInsets(TooltipAnchorInsets insets);
   void clearTooltipAnchorInsets();
   void setTooltipAnchorNode(Node* node) noexcept { m_tooltipAnchorNode = node; }
+  // A chevron on the tooltip's side facing this area, pointing at it (Above: at the bottom middle,
+  // pointing down).
+  void setTooltipPointer(bool pointer) noexcept { m_tooltipPointer = pointer; }
+  bool tooltipPointer() const noexcept { return m_tooltipPointer; }
   Node* tooltipAnchorNode() const noexcept { return m_tooltipAnchorNode; }
   TooltipPlacement tooltipPlacement() const noexcept { return m_tooltipPlacement; }
   bool hasTooltipAnchorInsets() const noexcept { return m_hasTooltipAnchorInsets; }
@@ -267,4 +271,5 @@ private:
   TooltipAnchorInsets m_tooltipAnchorInsets{};
   bool m_hasTooltipAnchorInsets = false;
   Node* m_tooltipAnchorNode = nullptr;
+  bool m_tooltipPointer = false;
 };

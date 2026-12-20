@@ -296,7 +296,10 @@ namespace shell::dock {
     }
 
     const auto totalItemCount = instance.items.size() + shell::dock::dockLauncherButtonCount(cfg);
-    instance.panelGeometry = shell::dock::computePanelGeometry(cfg, shadowConfig, w, h, totalItemCount);
+    const std::int32_t separatorExtra =
+        shell::dock::dockSeparatorExtraLength(cfg, instance.pinnedEntries.size(), instance.items.size());
+    instance.panelGeometry =
+        shell::dock::computePanelGeometry(cfg, shadowConfig, w, h, totalItemCount, separatorExtra);
     const auto& panelGeometry = instance.panelGeometry;
 
     // Update root size on reconfigure.
@@ -340,7 +343,7 @@ namespace shell::dock {
 
     // The viewport follows the visible pill on its main axis and spans the surface on its cross axis,
     // allowing magnified icons to grow away from the screen edge.
-    const auto contentLength = static_cast<float>(shell::dock::dockContentSize(cfg, totalItemCount));
+    const auto contentLength = static_cast<float>(shell::dock::dockContentSize(cfg, totalItemCount, separatorExtra));
     if (vert) {
       instance.viewport->setPosition(0.0F, panelGeometry.panelY);
       instance.viewport->setSize(w, panelGeometry.panelH);

@@ -10,6 +10,7 @@
 #include "render/scene/node.h"
 #include "shell/wayland/layer_shell.h"
 #include "ui/builders.h"
+#include "ui/controls/glyph.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "wayland/popup_surface.h"
@@ -20,6 +21,7 @@
 #include <chrono>
 #include <cmath>
 #include <string>
+#include <string_view>
 
 namespace {
 
@@ -33,6 +35,7 @@ namespace {
   constexpr float kPadV = Style::spaceSm;
   constexpr float kTableColumnGap = Style::spaceMd;
   constexpr float kBorder = Style::borderWidth;
+  constexpr float kPointerSize = 10.0F; // the pointer chevron, before UI scale
   // Monospace so grid-mode value columns don't reflow on tiny per-tick content changes
   // (e.g. rising bitrate). Resolved via fontconfig — respects the user's `monospace` alias.
   constexpr std::string_view kValueFontFamily = "monospace";
@@ -93,6 +96,25 @@ namespace {
     }
 
     return widths;
+  }
+
+  // Opposite the placement: a tooltip above its area has its pointer at the bottom.
+  std::uint8_t pointerSideIndex(const InputArea* area) {
+    if (area == nullptr || !area->tooltipPointer()) {
+      return 0;
+    }
+    switch (area->tooltipPlacement()) {
+    case TooltipPlacement::Above:
+      return 2;
+    case TooltipPlacement::Left:
+      return 4;
+    case TooltipPlacement::Right:
+      return 3;
+    case TooltipPlacement::Below:
+    case TooltipPlacement::Default:
+      return 1;
+    }
+    return 0;
   }
 
   PopupSurfaceConfig buildTooltipAnchorConfig(const InputArea* area) {
@@ -392,8 +414,9 @@ void TooltipManager::showPopup() {
   }
 
   m_pendingContent = m_pendingArea->tooltipContent();
+  m_pointerSide = static_cast<PointerSide>(pointerSideIndex(m_pendingArea));
   ScaledRenderer measureRenderer(*m_renderContext, pendingOutputScale());
-  const auto [contentW, contentH] = measureContent(measureRenderer, m_pendingContent);
+  const auto [contentW, contentH] = withPointer(measureContent(measureRenderer, m_pendingContent));
   if (contentW == 0 || contentH == 0) {
     m_state = State::Idle;
     return;
@@ -418,7 +441,8 @@ void TooltipManager::showPopup() {
     return;
   }
 
-  const auto [scaledContentW, scaledContentH] = measureContent(m_surface->renderTarget().renderer(), m_pendingContent);
+  const auto [scaledContentW, scaledContentH] =
+      withPointer(measureContent(m_surface->renderTarget().renderer(), m_pendingContent));
   if (scaledContentW == 0 || scaledContentH == 0) {
     destroyPopup();
     return;
@@ -580,7 +604,8 @@ void TooltipManager::refreshPopupContent() {
     return;
   }
 
-  const auto [contentW, contentH] = measureContent(m_surface->renderTarget().renderer(), m_pendingContent);
+  m_pointerSide = static_cast<PointerSide>(pointerSideIndex(m_pendingArea));
+  const auto [contentW, contentH] = withPointer(measureContent(m_surface->renderTarget().renderer(), m_pendingContent));
   if (contentW == 0 || contentH == 0) {
     // The area is still hovered but its provider has nothing to show right now; keep tracking
     // it so a later refreshFromArea() can bring the tooltip back.
@@ -631,6 +656,27 @@ float TooltipManager::pendingOutputScale() const {
     }
   }
   return 1.0F;
+}
+
+float TooltipManager::pointerExtent() const {
+  if (m_pointerSide == PointerSide::None) {
+    return 0.0F;
+  }
+  const float scale = (m_config != nullptr) ? std::max(0.1F, m_config->config().accessibility.uiScale) : 1.0F;
+  return std::ceil(kPointerSize * scale);
+}
+
+TooltipManager::Size TooltipManager::withPointer(Size size) const {
+  if (size.w == 0 || size.h == 0 || m_pointerSide == PointerSide::None) {
+    return size;
+  }
+  const auto extent = static_cast<std::uint32_t>(pointerExtent());
+  if (m_pointerSide == PointerSide::Top || m_pointerSide == PointerSide::Bottom) {
+    size.h += extent;
+  } else {
+    size.w += extent;
+  }
+  return size;
 }
 
 TooltipManager::Size TooltipManager::measureContent(Renderer& renderer, const TooltipContent& content) {
@@ -691,7 +737,57 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
   m_sceneRoot->setHitTestVisible(false);
   m_surface->setSceneRoot(m_sceneRoot.get());
 
-  m_sceneRoot->addChild(
+  // With a pointer, the tooltip's body leaves room for it on its side, and the chevron sits in the
+  // middle of that room, pointing away from the body (towards the area).
+  const float extent = pointerExtent();
+  float bodyX = 0.0F;
+  float bodyY = 0.0F;
+  if (m_pointerSide != PointerSide::None) {
+    std::string_view glyphName = "chevron-up";
+    float glyphX = std::round((w - extent) * 0.5F);
+    float glyphY = 0.0F;
+    switch (m_pointerSide) {
+    case PointerSide::Top:
+      bodyY = extent;
+      h -= extent;
+      break;
+    case PointerSide::Bottom:
+      h -= extent;
+      glyphName = "chevron-down";
+      glyphY = h;
+      break;
+    case PointerSide::Left:
+      bodyX = extent;
+      w -= extent;
+      glyphName = "chevron-left";
+      glyphX = 0.0F;
+      glyphY = std::round((h - extent) * 0.5F);
+      break;
+    case PointerSide::Right:
+      w -= extent;
+      glyphName = "chevron-right";
+      glyphX = w;
+      glyphY = std::round((h - extent) * 0.5F);
+      break;
+    case PointerSide::None:
+      break;
+    }
+    m_sceneRoot->addChild(
+        ui::glyph({
+            .glyph = std::string(glyphName),
+            .glyphSize = extent,
+            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+            .width = extent,
+            .height = extent,
+            .configure = [glyphX, glyphY](Glyph& glyph) { glyph.setPosition(glyphX, glyphY); },
+        })
+    );
+  }
+  Node* body = m_sceneRoot->addChild(ui::node({}));
+  body->setPosition(bodyX, bodyY);
+  body->setSize(w, h);
+
+  body->addChild(
       ui::box({
           .fill = colorSpecFromRole(ColorRole::Surface),
           .styleRadius = Style::radiusMd,
@@ -713,7 +809,7 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
     auto label = makeTooltipTextLabel(*text, fontSize, maxContentWidth);
     label->measure(renderer);
     label->setPosition(padH + kBorder, padV + kBorder);
-    m_sceneRoot->addChild(std::move(label));
+    body->addChild(std::move(label));
     return;
   }
 
@@ -777,7 +873,7 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
     }
 
     container->layout(renderer);
-    m_sceneRoot->addChild(std::move(container));
+    body->addChild(std::move(container));
   }
 }
 
