@@ -62,6 +62,8 @@ private:
   bool cellularToggleDisplayChecked() const;
   void requestCellularEnabled(bool enabled);
   void syncPasswordCard();
+  // Under the VPNs: the MAC address in use, and whether and how to spoof it (mac_spoof).
+  void addMacSection(Flex& card, float scale, bool afterVpns);
   // Recreates one input per field of the pending VPN request.
   void rebuildVpnFields();
   // Moves keyboard focus into the prompt once after it appears on the active tab.
@@ -117,6 +119,7 @@ private:
   Button* m_disconnectButton = nullptr;
   Spinner* m_scanSpinner = nullptr;
   bool m_vpnVisible = true;
+  bool m_macError = false; // the last MAC address change failed
 
   std::unordered_map<std::string, AccessPointRow*> m_apRows;
 

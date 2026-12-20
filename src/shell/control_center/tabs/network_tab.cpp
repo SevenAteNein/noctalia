@@ -4,6 +4,7 @@
 #include "dbus/modem/modem_manager_service.h"
 #include "dbus/network/external_ip_service.h"
 #include "dbus/network/inetwork_service.h"
+#include "dbus/network/mac_spoof.h"
 #include "dbus/network/network_display.h"
 #include "i18n/i18n.h"
 #include "render/core/renderer.h"
@@ -1348,6 +1349,17 @@ NetworkTab::structureKey(const std::vector<AccessPointInfo>& aps, const std::vec
   key += networkAvailable() ? '1' : '0';
   key += "\nvis:";
   key += m_vpnVisible ? '1' : '0';
+  {
+    const auto& mac = mac_spoof::Spoofer::instance().settings();
+    key += "\nmac:";
+    key += mac.enabled ? '1' : '0';
+    key += static_cast<char>('0' + static_cast<int>(mac.mode));
+    key += mac_spoof::formatHours(mac.hours);
+    key += m_macError ? 'e' : '-';
+    if (m_network != nullptr) {
+      key += m_network->state().interfaceName;
+    }
+  }
   key += "\nwifi:";
   key += wirelessEnabled ? '1' : '0';
   key += "\nscan:";
@@ -1366,6 +1378,139 @@ NetworkTab::structureKey(const std::vector<AccessPointInfo>& aps, const std::vec
     }
   }
   return key;
+}
+
+void NetworkTab::addMacSection(Flex& card, float scale, bool afterVpns) {
+  const std::string interfaceName = m_network != nullptr ? m_network->state().interfaceName : std::string{};
+  const auto& settings = mac_spoof::Spoofer::instance().settings();
+  const auto apply = [this, interfaceName](mac_spoof::Settings next) {
+    m_macError = !mac_spoof::Spoofer::instance().update(std::move(next), interfaceName);
+    PanelManager::instance().refresh();
+  };
+
+  if (afterVpns) {
+    card.addChild(ui::separator({.color = colorSpecFromRole(ColorRole::OutlineVariant)}));
+  }
+  auto header = makeCardHeaderRow(i18n::tr("control-center.network.mac.title"), scale);
+  card.addChild(std::move(header));
+
+  // The address in use now.
+  const std::string address = mac_spoof::currentAddress(interfaceName);
+  auto addressRow = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm * scale, .fillWidth = true});
+  addressRow->addChild(ui::label({
+      .text = interfaceName.empty() ? i18n::tr("control-center.network.mac.current")
+                                    : i18n::tr("control-center.network.mac.current-on", "interface", interfaceName),
+      .fontSize = Style::fontSizeBody * scale,
+      .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+      .flexGrow = 1.0F,
+  }));
+  addressRow->addChild(ui::label({
+      .text = address.empty() ? i18n::tr("control-center.network.mac.unknown") : address,
+      .fontSize = Style::fontSizeBody * scale,
+      .fontFamily = "monospace",
+      .color = colorSpecFromRole(ColorRole::OnSurface),
+  }));
+  card.addChild(std::move(addressRow));
+
+  // Spoof it?
+  auto spoofRow = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm * scale, .fillWidth = true});
+  spoofRow->addChild(ui::label({
+      .text = i18n::tr("control-center.network.mac.spoof"),
+      .fontSize = Style::fontSizeBody * scale,
+      .color = colorSpecFromRole(ColorRole::OnSurface),
+      .flexGrow = 1.0F,
+  }));
+  spoofRow->addChild(ui::toggle({
+      .checkedImmediate = settings.enabled,
+      .toggleSize = ToggleSize::Medium,
+      .scale = scale,
+      .onChange =
+          [apply](bool checked) {
+            auto next = mac_spoof::Spoofer::instance().settings();
+            next.enabled = checked;
+            if (!checked) {
+              next.staticAddress.clear(); // a new one next time
+            }
+            apply(next);
+          },
+  }));
+  card.addChild(std::move(spoofRow));
+
+  if (settings.enabled) {
+    auto modeRow = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm * scale, .fillWidth = true});
+    modeRow->addChild(ui::label({
+        .text = i18n::tr("control-center.network.mac.mode"),
+        .fontSize = Style::fontSizeBody * scale,
+        .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+        .flexGrow = 1.0F,
+    }));
+    modeRow->addChild(ui::select({
+        .options = std::vector<std::string>{
+            i18n::tr("control-center.network.mac.static"),
+            i18n::tr("control-center.network.mac.dynamic"),
+            i18n::tr("control-center.network.mac.per-boot"),
+        },
+        .selectedIndex = static_cast<std::size_t>(settings.mode),
+        .fontSize = Style::fontSizeBody * scale,
+        .onSelectionChanged =
+            [apply](std::size_t index, std::string_view /*label*/) {
+              auto next = mac_spoof::Spoofer::instance().settings();
+              const auto mode = static_cast<mac_spoof::Mode>(std::min<std::size_t>(index, 2));
+              if (mode == next.mode) {
+                return;
+              }
+              next.mode = mode;
+              apply(next);
+            },
+    }));
+    card.addChild(std::move(modeRow));
+
+    if (settings.mode == mac_spoof::Mode::Dynamic) {
+      auto hoursRow = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm * scale, .fillWidth = true});
+      hoursRow->addChild(ui::label({
+          .text = i18n::tr("control-center.network.mac.every"),
+          .fontSize = Style::fontSizeBody * scale,
+          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+          .flexGrow = 1.0F,
+      }));
+      hoursRow->addChild(ui::input({
+          .value = mac_spoof::formatHours(settings.hours),
+          .fontSize = Style::fontSizeBody * scale,
+          .textAlign = TextAlign::End,
+          .width = 72.0F * scale,
+          .onSubmit =
+              [this, apply](const std::string& text) {
+                const auto hours = mac_spoof::parseHours(text);
+                if (!hours.has_value()) {
+                  m_macError = true;
+                  PanelManager::instance().refresh();
+                  return;
+                }
+                auto next = mac_spoof::Spoofer::instance().settings();
+                if (std::abs(next.hours - *hours) < 1e-9) {
+                  return;
+                }
+                next.hours = *hours;
+                apply(next);
+              },
+          .submitOnFocusLoss = true,
+      }));
+      hoursRow->addChild(ui::label({
+          .text = i18n::tr("control-center.network.mac.hours"),
+          .fontSize = Style::fontSizeBody * scale,
+          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+      }));
+      card.addChild(std::move(hoursRow));
+    }
+  }
+
+  if (m_macError) {
+    card.addChild(ui::label({
+        .text = i18n::tr("control-center.network.mac.error"),
+        .fontSize = Style::fontSizeCaption * scale,
+        .color = colorSpecFromRole(ColorRole::Error),
+    }));
+  }
 }
 
 void NetworkTab::rebuildApList(Renderer& renderer) {
@@ -1530,11 +1675,12 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
   } else {
     const float opacity = panelCardOpacity();
 
-    if (!vpns.empty()) {
+    {
       auto vpnCard = ui::column({
           .configure = [scale, opacity](Flex& card) { applySectionCardStyle(card, scale, opacity); },
       });
 
+      if (!vpns.empty()) {
       auto vpnHeader = makeCardHeaderRow(i18n::tr("control-center.network.vpns"), scale);
       vpnHeader->addChild(
           ui::toggle({
@@ -1576,7 +1722,9 @@ void NetworkTab::rebuildApList(Renderer& renderer) {
           vpnCard->addChild(std::move(row));
         }
       }
+      }
 
+      addMacSection(*vpnCard, scale, !vpns.empty());
       m_list->addChild(std::move(vpnCard));
     }
 

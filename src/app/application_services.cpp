@@ -15,6 +15,7 @@
 #include "dbus/logind/logind_service.h"
 #include "dbus/modem/modem_manager_service.h"
 #include "dbus/mpris/mpris_service.h"
+#include "dbus/network/mac_spoof.h"
 #include "dbus/network/inetwork_service.h"
 #include "dbus/network/iwd_secret_agent.h"
 #include "dbus/network/iwd_service.h"
@@ -1447,6 +1448,8 @@ void Application::initSystemBusServices() {
     // or iwd takes over, and without one the NetworkManager backend still waits.
     try {
       m_networkService = std::make_unique<NetworkManagerService>(*m_systemBus);
+      // A spoofed MAC address that changes every few hours keeps changing after a restart.
+      mac_spoof::Spoofer::instance().start();
     } catch (const std::exception& e) {
       kLog.warn("NetworkManager backend disabled: {}", e.what());
     }
