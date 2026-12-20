@@ -1,7 +1,8 @@
 // The clock's extra_timezones entries: "Zone" shows the zone's city, "Name=Zone" the given name.
-// And World Clock's published zones: only those on the bar, with its custom labels.
+// And the world clock's zones: only those on the bar, with their names.
 
 #include "shell/bar/widgets/clock_widget.h"
+#include "shell/world_clock/world_clock_store.h"
 #include "tests/test_check.h"
 
 int main() {
@@ -25,22 +26,16 @@ int main() {
   TEST_CHECK(unnamed.zone == "Asia/Tokyo");
   TEST_CHECK(unnamed.name == "Tokyo");
 
-  // World Clock's state: hidden zones are left out, a custom label wins, an empty one gives the city.
-  const auto world = ClockWidget::parseWorldClockZones(
-      R"([{"id":"America/New_York","label":"New York","time":"08:15","on_bar":true},)"
-      R"({"id":"Asia/Tokyo","label":"Tokyo","on_bar":false},)"
-      R"({"id":"Europe/London","label":"Mum"},)"
-      R"({"id":"Australia/Sydney","label":""},)"
-      R"({"label":"no id"}, "UTC"])"
-  );
-  TEST_CHECK(world.has_value());
-  TEST_CHECK(world->size() == 3);
-  TEST_CHECK((*world)[0].zone == "America/New_York" && (*world)[0].name == "New York");
-  TEST_CHECK((*world)[1].zone == "Europe/London" && (*world)[1].name == "Mum");
-  TEST_CHECK((*world)[2].zone == "Australia/Sydney" && (*world)[2].name == "Sydney");
-
-  TEST_CHECK(!ClockWidget::parseWorldClockZones("{}").has_value());
-  TEST_CHECK(!ClockWidget::parseWorldClockZones("not json").has_value());
-  TEST_CHECK(ClockWidget::parseWorldClockZones("[]").has_value());
+  // The world clock's zones: hidden ones are left out, a label of its own wins, none gives the city.
+  const std::vector<world_clock::Zone> zones{
+      {.id = "America/New_York", .label = "", .onBar = true},
+      {.id = "Asia/Tokyo", .label = "Tokyo", .onBar = false},
+      {.id = "Europe/London", .label = "Mum", .onBar = true},
+  };
+  const auto shown = ClockWidget::barZones(zones);
+  TEST_CHECK(shown.size() == 2);
+  TEST_CHECK(shown[0].zone == "America/New_York" && shown[0].name == "New York");
+  TEST_CHECK(shown[1].zone == "Europe/London" && shown[1].name == "Mum");
+  TEST_CHECK(ClockWidget::barZones({}).empty());
   return 0;
 }

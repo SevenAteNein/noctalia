@@ -767,6 +767,8 @@ _noctalia_sources = files(
   'src/shell/wallpaper/panel/wallpaper_panel.cpp',
   'src/shell/wallpaper/panel/wallpaper_scanner.cpp',
   'src/shell/wallpaper/panel/wallpaper_tile.cpp',
+  'src/shell/world_clock/world_clock_panel.cpp',
+  'src/shell/world_clock/world_clock_store.cpp',
   'src/shell/keyboard_layout_label.cpp',
   'src/shell/app_icon_colorization_settings.cpp',
   'src/shell/controls/color_picker.cpp',
@@ -1396,6 +1398,7 @@ if build_tests
     'window_switcher_tile_icon',
     'workspace_alert_service',
     'workspaces_widget',
+    'world_clock_store',
   ]
 
   foreach _test_group : [

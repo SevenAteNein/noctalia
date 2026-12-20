@@ -3,7 +3,7 @@
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
-#include "scripting/plugin_state_store.h"
+#include "shell/world_clock/world_clock_store.h"
 #include "time/time_format.h"
 #include "ui/builders.h"
 #include "ui/palette.h"
@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <nlohmann/json.hpp>
 #include <ranges>
 
 namespace {
@@ -19,12 +18,10 @@ namespace {
   constexpr float kStackedSecondaryScale = 0.62F;
   constexpr float kStackedPrimaryScaleNoCapsule = 0.80F;
   constexpr float kStackedSecondaryScaleNoCapsule = 0.72F;
-  constexpr float kExtraGap = 7.0F;             // on each side of an extra time's separator
-  constexpr float kExtraSeparatorWidth = 1.0F;
+  constexpr float kExtraGap = 14.0F;            // on each side of an extra time's separator
+  constexpr float kExtraSeparatorWidth = 2.0F;
   constexpr float kExtraSeparatorHeightRatio = 0.7F; // of the clock's height
   constexpr float kExtraSeparatorAlpha = 0.4F;
-  constexpr const char* kWorldClockPlugin = "noctalia/world_clock";
-  constexpr const char* kWorldClockZonesKey = "world_clock.zones";
 
   std::pair<std::string_view, std::string_view> splitFirstLine(std::string_view text) {
     const std::size_t newline = text.find('\n');
@@ -61,32 +58,14 @@ ClockWidget::ExtraZone ClockWidget::parseExtraZone(std::string_view entry) {
   return out;
 }
 
-std::optional<std::vector<ClockWidget::ExtraZone>> ClockWidget::parseWorldClockZones(std::string_view json) {
-  const auto value = nlohmann::json::parse(json, nullptr, /*allow_exceptions=*/false);
-  if (!value.is_array()) {
-    return std::nullopt;
+std::vector<ClockWidget::ExtraZone> ClockWidget::barZones(const std::vector<world_clock::Zone>& zones) {
+  std::vector<ExtraZone> out;
+  for (const auto& zone : zones) {
+    if (zone.onBar) {
+      out.push_back(ExtraZone{.name = world_clock::displayName(zone), .zone = zone.id});
+    }
   }
-  std::vector<ExtraZone> zones;
-  for (const auto& row : value) {
-    if (!row.is_object()) {
-      continue;
-    }
-    const auto id = row.find("id");
-    if (id == row.end() || !id->is_string() || id->get<std::string>().empty()) {
-      continue;
-    }
-    if (const auto onBar = row.find("on_bar"); onBar != row.end() && onBar->is_boolean() && !onBar->get<bool>()) {
-      continue;
-    }
-    ExtraZone zone = parseExtraZone(id->get<std::string>());
-    if (const auto label = row.find("label"); label != row.end() && label->is_string()) {
-      if (auto text = label->get<std::string>(); !text.empty()) {
-        zone.name = std::move(text);
-      }
-    }
-    zones.push_back(std::move(zone));
-  }
-  return zones;
+  return out;
 }
 
 ClockWidget::ClockWidget(wl_output* /*output*/, Options options)
@@ -201,27 +180,20 @@ void ClockWidget::create() {
   setRoot(std::move(area));
   m_extraViews.clear();
   m_shownZones.clear();
-  m_lastWorldClockState.clear();
+  m_worldClockRevision = 0;
 }
 
 std::vector<ClockWidget::ExtraZone> ClockWidget::wantedZones() {
-  if (m_worldClockZones) {
-    // Re-parsed only when World Clock publishes something new.
-    const auto state = scripting::PluginStateStore::instance().get(kWorldClockPlugin, kWorldClockZonesKey);
-    if (state.has_value()) {
-      if (*state == m_lastWorldClockState) {
-        return m_shownZones;
-      }
-      m_lastWorldClockState = *state;
-      if (auto zones = parseWorldClockZones(*state); zones.has_value()) {
-        std::erase_if(*zones, [](const ExtraZone& zone) { return !isValidTimezone(zone.zone); });
-        return std::move(*zones);
-      }
-    }
-    // World Clock is off (or has published nothing yet): extra_timezones, if any.
-    m_lastWorldClockState.clear();
+  if (!m_worldClockZones) {
+    return m_extraZones;
   }
-  return m_extraZones;
+  // Re-read only when the world clock's zones changed.
+  auto& store = world_clock::Store::instance();
+  if (const auto revision = store.revision(); revision != m_worldClockRevision) {
+    m_worldClockRevision = revision;
+    m_worldClockShown = barZones(store.zones());
+  }
+  return m_worldClockShown;
 }
 
 void ClockWidget::rebuildExtraViews() {

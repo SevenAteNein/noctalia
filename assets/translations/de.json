@@ -3899,7 +3899,7 @@
           "label": "Platzierung der Arbeitsbereichsbeschriftung"
         },
         "world-clock-zones": {
-          "description": "Die Zeitzonen des Weltuhr-Plugins, die in der Leiste stehen sollen, live nach der Uhr anzeigen, statt der weiteren Zeitzonen",
+          "description": "Die Zeitzonen der Weltuhr, die in der Leiste stehen sollen, nach der Uhr anzeigen, statt der weiteren Zeitzonen. Verwaltet werden sie im Weltuhr-Panel (panel-toggle world-clock)",
           "label": "Zeitzonen der Weltuhr"
         }
       },
@@ -4147,5 +4147,25 @@
     "empty": "Keine offenen Fenster",
     "hint": "Tab · Shift+Tab · Pfeiltasten · Tastenkürzel-Modifikator loslassen zum Wechseln · Esc zum Abbrechen",
     "title": "Fenster"
+  },
+  "world-clock": {
+    "add": "Zeitzone hinzufügen",
+    "add-placeholder": "Zeitzone hinzufügen, z. B. Europe/Berlin",
+    "close": "Schließen",
+    "confirm-remove": "Zum Entfernen erneut klicken",
+    "duplicate": "„{zone}“ ist schon in der Liste",
+    "empty": "Noch keine Zeitzonen",
+    "hide-from-bar": "Nicht nach der Leistenuhr zeigen",
+    "invalid": "„{zone}“ ist keine bekannte Zeitzone",
+    "move-down": "Nach unten",
+    "move-up": "Nach oben",
+    "next-day": "Nächster Tag",
+    "plan": "Zeitpunkt planen",
+    "previous-day": "Vorheriger Tag",
+    "remove": "Entfernen",
+    "rename": "Umbenennen",
+    "show-on-bar": "Nach der Leistenuhr zeigen",
+    "title": "Weltuhr",
+    "today": "Heute"
   }
 }

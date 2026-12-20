@@ -46,6 +46,7 @@
 #include "shell/test/test_panel.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/tray/tray_drawer_panel.h"
+#include "shell/world_clock/world_clock_panel.h"
 #include "shell/wallpaper/panel/wallpaper_panel.h"
 #include "shell/wallpaper/wallpaper_paths.h"
 #include "shell/wayland/foreign_toplevels.h"
@@ -784,6 +785,7 @@ void Application::initPanelManagerAndPanels() {
       )
   );
   m_panelManager.registerPanel("tray-drawer", std::make_unique<TrayDrawerPanel>(m_trayService.get(), &m_configService));
+  m_panelManager.registerPanel("world-clock", std::make_unique<WorldClockPanel>(&m_configService));
   m_panelManager.registerPanel("polkit", std::make_unique<PolkitPanel>(&m_configService, [this] {
                                  return m_polkitAgent.get();
                                }));

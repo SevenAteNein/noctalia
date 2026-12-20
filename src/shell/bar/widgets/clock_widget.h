@@ -8,6 +8,10 @@
 #include <string_view>
 #include <vector>
 
+namespace world_clock {
+  struct Zone;
+} // namespace world_clock
+
 class Box;
 class Label;
 struct wl_output;
@@ -23,8 +27,8 @@ public:
     // named, "Name=Zone" (e.g. "NYC=America/New_York"); unnamed ones show the zone's city.
     std::vector<std::string> extraTimezones;
     std::string extraFormat; // empty: the main format's first line
-    // The World Clock plugin's zones that are shown on the bar (its panel's eye toggle), in its
-    // order and with its names, instead of extra_timezones while that plugin runs.
+    // The world clock's zones that are shown on the bar (the eye toggle in the world-clock panel),
+    // in its order and with its names, instead of extra_timezones.
     bool worldClockZones = false;
     bool extraNames = true; // the name before each extra time
   };
@@ -36,9 +40,8 @@ public:
     bool operator==(const ExtraZone&) const = default;
   };
   static ExtraZone parseExtraZone(std::string_view entry);
-  // The zones World Clock publishes (its "world_clock.zones" state: an array of { id, label,
-  // on_bar, ... }) that are on the bar. nullopt when the value is not such an array.
-  static std::optional<std::vector<ExtraZone>> parseWorldClockZones(std::string_view json);
+  // The world clock's zones that are on the bar, with their names.
+  static std::vector<ExtraZone> barZones(const std::vector<world_clock::Zone>& zones);
 
   ClockWidget(wl_output* output, Options options);
 
@@ -59,7 +62,8 @@ private:
   bool m_worldClockZones = false;
   bool m_extraNames = true;
   std::vector<ExtraZone> m_shownZones; // what the extra views show now
-  std::string m_lastWorldClockState;
+  std::uint64_t m_worldClockRevision = 0; // of world_clock::Store when last read
+  std::vector<ExtraZone> m_worldClockShown;
   [[nodiscard]] std::vector<ExtraZone> wantedZones();
   void rebuildExtraViews();
   struct ExtraView {

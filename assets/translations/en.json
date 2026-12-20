@@ -5315,7 +5315,7 @@
           "label": "Workspace Monitors"
         },
         "world-clock-zones": {
-          "description": "Show the World Clock plugin's zones that are on the bar after the clock, live, instead of Extra Timezones",
+          "description": "Show the world clock's zones that are on the bar after the clock, instead of Extra Timezones. Manage them in the world-clock panel (panel-toggle world-clock)",
           "label": "World Clock Zones"
         }
       },
@@ -5638,5 +5638,25 @@
     "empty": "No open windows",
     "hint": "Tab · Shift+Tab · Arrow keys · Release the shortcut modifier to switch · Esc to cancel",
     "title": "Windows"
+  },
+  "world-clock": {
+    "add": "Add timezone",
+    "add-placeholder": "Add a timezone, e.g. Europe/Berlin",
+    "close": "Close",
+    "confirm-remove": "Click again to remove",
+    "duplicate": "\"{zone}\" is already in the list",
+    "empty": "No timezones yet",
+    "hide-from-bar": "Hide from the bar clock",
+    "invalid": "\"{zone}\" is not a known timezone",
+    "move-down": "Move down",
+    "move-up": "Move up",
+    "next-day": "Next day",
+    "plan": "Plan a time",
+    "previous-day": "Previous day",
+    "remove": "Remove",
+    "rename": "Rename",
+    "show-on-bar": "Show after the bar clock",
+    "title": "World Clock",
+    "today": "Today"
   }
 }
