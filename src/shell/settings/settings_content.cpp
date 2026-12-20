@@ -846,8 +846,9 @@ namespace settings {
       text->addChild(std::move(actions));
       card->addChild(std::move(text));
 
-      // A line's worth of room between the description above and the card.
-      block->addChild(ui::box({.height = Style::fontSizeBody * 1.4F * scale}));
+      // A line's worth of empty room between the description above and the
+      // card (an unfilled box draws black, so it is made fully transparent).
+      block->addChild(ui::box({.height = Style::fontSizeBody * 1.4F * scale, .opacity = 0.0F}));
       block->addChild(std::move(card));
       section.addChild(std::move(block));
     };
