@@ -91,7 +91,7 @@ namespace settings::registry {
       entries.push_back(makeEntry(
           SettingsSection::Dock, "behavior", tr("settings.schema.dock.show-other-screens.label"),
           tr("settings.schema.dock.show-other-screens.description"), path("show_other_screens"),
-          ToggleSetting{dock.showOtherScreens}, "chevrons monitors displays minimized minimised windows"
+          ToggleSetting{dock.showOtherScreens}, "rhombus monitors displays minimized minimised windows"
       ));
       entries.push_back(makeEntry(
           SettingsSection::Dock, "behavior", tr("settings.schema.dock.pinned-separator.label"),

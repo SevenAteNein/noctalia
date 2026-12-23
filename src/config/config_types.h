@@ -792,7 +792,7 @@ struct DockConfig {
   float iconSaturation = 1.0F;      // app icon saturation (0 = grayscale)
   bool colorizeIcons = false;
   bool showDots = false;         // show optional running window dots below app icons
-  // Beside the dots, a chevron per window on another screen, pointing towards that screen; and a
+  // Beside the dots, a rhombus per window on another screen; and a
   // line per minimised window, on any screen, stacked.
   bool showOtherScreens = false;
   bool pinnedSeparator = false;  // a short line between the pinned apps and the other running ones

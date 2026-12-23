@@ -2475,7 +2475,7 @@
           "label": "Show Instance Count"
         },
         "show-other-screens": {
-          "description": "Point a chevron towards the screen of each window an app has elsewhere, and stack a line for each minimized window",
+          "description": "Mark each window an app has on another screen with a rhombus, and stack a line for each minimized window",
           "label": "Show Other Screens"
         },
         "show-running": {

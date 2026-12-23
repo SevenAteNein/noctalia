@@ -84,26 +84,6 @@ namespace {
 
 namespace shell::dock {
 
-  ScreenDirection screenDirection(const WaylandOutput& from, const WaylandOutput& to) {
-    // Twice the centres, to stay in integers.
-    const auto centre = [](std::int32_t pos, std::int32_t size) { return 2 * static_cast<std::int64_t>(pos) + size; };
-    const std::int64_t dx = centre(to.logicalX, to.logicalWidth) - centre(from.logicalX, from.logicalWidth);
-    const std::int64_t dy = centre(to.logicalY, to.logicalHeight) - centre(from.logicalY, from.logicalHeight);
-    const double ax = static_cast<double>(dx < 0 ? -dx : dx);
-    const double ay = static_cast<double>(dy < 0 ? -dy : dy);
-    constexpr double kTan22_5 = 0.41421356237309503; // tan(22.5°): the sector boundary
-    if (ay <= ax * kTan22_5) {
-      return dx < 0 ? ScreenDirection::Left : ScreenDirection::Right;
-    }
-    if (ax <= ay * kTan22_5) {
-      return dy < 0 ? ScreenDirection::Up : ScreenDirection::Down;
-    }
-    if (dy < 0) {
-      return dx < 0 ? ScreenDirection::UpLeft : ScreenDirection::UpRight;
-    }
-    return dx < 0 ? ScreenDirection::DownLeft : ScreenDirection::DownRight;
-  }
-
   wl_output* dockFilterOutput(const DockConfig& cfg, wl_output* instanceOutput) {
     if (!cfg.activeMonitorOnly) {
       return nullptr;
@@ -155,7 +135,7 @@ namespace shell::dock {
           } else if (here == nullptr || screen.output == dockOutput) {
             ++item.openHere;
           } else {
-            ++item.openElsewhere[static_cast<std::size_t>(screenDirection(*here, screen))];
+            ++item.openElsewhere;
           }
         }
       }

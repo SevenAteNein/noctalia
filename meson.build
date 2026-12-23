@@ -1283,7 +1283,6 @@ if build_tests
     'dock_edge_overlap',
     'dock_icon_shadow',
     'dock_pinned_apps',
-    'dock_screen_direction',
     'enterprise_credentials',
     'event_link',
     'event_merge',

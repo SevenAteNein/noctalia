@@ -50,13 +50,9 @@ namespace {
   constexpr float kMinimizedIndicatorLength = 12.0F;
   constexpr float kMinimizedIndicatorThickness = 2.0F;
   constexpr float kMinimizedLineGap = 1.0F;
-  constexpr float kChevronSizeRatio = 0.2F; // of the icon size
-  constexpr float kChevronMinSize = 9.0F;
-  constexpr float kChevronStep = 0.45F; // chevrons of one direction overlap, like a guillemet
-  // A copy of each chevron, in its colour, pulled back from its tip by this much of its size: a
-  // heavier stroke than the icon font's own, without a font of its own.
-  constexpr float kChevronWeight = 0.07F;
-  constexpr float kChevronMinWeight = 0.75F;
+  // Larger than a dot, so its corners still read as a rhombus next to one.
+  constexpr float kRhombusSizeRatio = 0.16F; // of the icon size
+  constexpr float kRhombusMinSize = 8.0F;
   constexpr float kSeparatorThickness = 2.0F;
   constexpr float kSeparatorLengthRatio = 0.5F; // of the cell
   constexpr float kCellPad = 6.0F;
@@ -748,26 +744,19 @@ namespace shell::dock {
       );
 
       if (cfg.showOtherScreens) {
-        static_assert(kDockChevronDirections == shell::dock::kScreenDirectionCount);
-        static constexpr std::array<std::string_view, kDockChevronDirections> kChevronGlyphs{
-            "chevron-left",    "chevron-right",    "chevron-up",        "chevron-down",
-            "chevron-up-left", "chevron-up-right", "chevron-down-left", "chevron-down-right",
-        };
-        const float chevron = std::max(kChevronMinSize, std::round(iSize * kChevronSizeRatio));
-        for (std::size_t direction = 0; direction < item.chevrons.size(); ++direction) {
-          for (auto& chevronNode : item.chevrons[direction]) {
-            chevronNode = static_cast<Glyph*>(areaNode->addChild(
-                ui::glyph({
-                    .glyph = std::string(kChevronGlyphs[direction]),
-                    .glyphSize = chevron,
-                    .color = colorSpecFromRole(ColorRole::Secondary),
-                    .width = chevron,
-                    .height = chevron,
-                    .visible = false,
-                    .participatesInLayout = false,
-                })
-            ));
-          }
+        const float rhombus = std::max(kRhombusMinSize, std::round(iSize * kRhombusSizeRatio));
+        for (auto& rhombusNode : item.rhombuses) {
+          rhombusNode = static_cast<Glyph*>(areaNode->addChild(
+              ui::glyph({
+                  .glyph = "square-rotated-filled",
+                  .glyphSize = rhombus,
+                  .color = colorSpecFromRole(ColorRole::Secondary),
+                  .width = rhombus,
+                  .height = rhombus,
+                  .visible = false,
+                  .participatesInLayout = false,
+              })
+          ));
         }
         for (auto& line : item.minimizedLines) {
           line = static_cast<Box*>(areaNode->addChild(
@@ -965,8 +954,8 @@ namespace shell::dock {
   namespace {
 
     // show_other_screens, along the item's outer edge: a line per minimised window (any screen),
-    // stacked from the edge inwards; inside them one row of, in order along the dock, the chevrons
-    // pointing towards its start, a dot per window open on this screen, and the other chevrons.
+    // stacked from the edge inwards; inside them one row of a dot per window open on this screen,
+    // then a rhombus per window open on another one.
     void layoutScreenIndicators(DockItemView& item, const DockItemModel& model, const DockConfig& cfg) {
       const DockEdge edge = cfg.position;
       const bool vert = shell::dock::isVerticalEdge(edge);
@@ -974,7 +963,7 @@ namespace shell::dock {
       const auto iSize = static_cast<float>(cfg.iconSize);
       const float cellMain = iSize + 2.0F * kCellPad;
       const float dot = std::max(kDotMinSize, std::round(iSize * kDotSizeRatio));
-      const float chevron = std::max(kChevronMinSize, std::round(iSize * kChevronSizeRatio));
+      const float rhombus = std::max(kRhombusMinSize, std::round(iSize * kRhombusSizeRatio));
       const ColorSpec color = colorSpecFromRole(model.active ? ColorRole::Primary : ColorRole::Secondary);
 
       // Positions along the main axis and across it (measured from the cell's start) to x/y.
@@ -1002,88 +991,19 @@ namespace shell::dock {
         }
       }
 
-      // The row of dots and chevrons sits inside the lines.
+      // The row of dots and rhombuses sits inside the lines.
       const float rowInset =
           1.0F + static_cast<float>(lineCount) * (kMinimizedIndicatorThickness + kMinimizedLineGap);
       const float rowCentre = outerAtStart ? rowInset + dot * 0.5F : cellMain - rowInset - dot * 0.5F;
 
-      const auto chevronCount = [&](ScreenDirection direction) {
-        return std::min(model.openElsewhere[static_cast<std::size_t>(direction)], kDockMaxChevrons);
-      };
-      // Before the dots, the directions that lean towards the dock's start; after them, the rest,
-      // going round from there.
-      using enum ScreenDirection;
-      const std::array<ScreenDirection, 3> towardsStart =
-          vert ? std::array{UpLeft, Up, UpRight} : std::array{DownLeft, Left, UpLeft};
-      const std::array<ScreenDirection, 5> others =
-          vert ? std::array{Left, Right, DownLeft, Down, DownRight} : std::array{Up, UpRight, Right, DownRight, Down};
       const std::size_t dotCount = std::min(model.openHere, item.dotIndicators.size());
-      const float dotsLength =
-          dotCount == 0 ? 0.0F : dot * static_cast<float>(dotCount) + kDotGap * static_cast<float>(dotCount - 1);
-
-      // Lengths of the groups along the dock, and the gaps between non-empty ones.
-      const auto chevronGroupLength = [&](std::size_t n) {
-        return n == 0 ? 0.0F : chevron + chevron * kChevronStep * static_cast<float>(n - 1);
-      };
-      std::vector<float> groups;
-      for (const auto direction : towardsStart) {
-        groups.push_back(chevronGroupLength(chevronCount(direction)));
-      }
-      groups.push_back(dotsLength);
-      for (const auto direction : others) {
-        groups.push_back(chevronGroupLength(chevronCount(direction)));
-      }
-      float total = 0.0F;
-      std::size_t nonEmpty = 0;
-      for (const float length : groups) {
-        if (length > 0.0F) {
-          total += length;
-          ++nonEmpty;
-        }
-      }
-      if (nonEmpty > 1) {
-        total += kDotGap * static_cast<float>(nonEmpty - 1);
-      }
+      const std::size_t rhombusCount = std::min(model.openElsewhere, item.rhombuses.size());
+      const auto marks = static_cast<float>(dotCount + rhombusCount);
+      const float total = dot * static_cast<float>(dotCount)
+          + rhombus * static_cast<float>(rhombusCount)
+          + kDotGap * std::max(0.0F, marks - 1.0F);
       float cursor = std::round((cellMain - total) * 0.5F);
 
-      const float weight = std::max(kChevronMinWeight, chevron * kChevronWeight);
-      const auto layChevrons = [&](ScreenDirection direction) {
-        auto& nodes = item.chevrons[static_cast<std::size_t>(direction)];
-        const std::size_t n = chevronCount(direction);
-        // Where the chevron points, as a unit-ish vector on screen (y down).
-        constexpr float kDiag = 0.70710678F;
-        float pointX = 0.0F;
-        float pointY = 0.0F;
-        switch (direction) {
-        case Left: pointX = -1.0F; break;
-        case Right: pointX = 1.0F; break;
-        case Up: pointY = -1.0F; break;
-        case Down: pointY = 1.0F; break;
-        case UpLeft: pointX = -kDiag; pointY = -kDiag; break;
-        case UpRight: pointX = kDiag; pointY = -kDiag; break;
-        case DownLeft: pointX = -kDiag; pointY = kDiag; break;
-        case DownRight: pointX = kDiag; pointY = kDiag; break;
-        }
-        for (std::size_t i = 0; i < nodes.size(); ++i) {
-          Glyph* node = nodes[i];
-          if (node == nullptr) {
-            continue;
-          }
-          node->setVisible(i < n);
-          if (i < n) {
-            node->setColor(color);
-            node->setShadow(color, -weight * pointX, -weight * pointY);
-            place(node, cursor + static_cast<float>(i) * chevron * kChevronStep, rowCentre - chevron * 0.5F);
-          }
-        }
-        if (n > 0) {
-          cursor += chevronGroupLength(n) + kDotGap;
-        }
-      };
-
-      for (const auto direction : towardsStart) {
-        layChevrons(direction);
-      }
       for (std::size_t i = 0; i < item.dotIndicators.size(); ++i) {
         Box* dotNode = item.dotIndicators[i];
         if (dotNode == nullptr) {
@@ -1092,14 +1012,21 @@ namespace shell::dock {
         dotNode->setVisible(i < dotCount);
         if (i < dotCount) {
           dotNode->setFill(color);
-          place(dotNode, cursor + static_cast<float>(i) * (dot + kDotGap), rowCentre - dot * 0.5F);
+          place(dotNode, cursor, rowCentre - dot * 0.5F);
+          cursor += dot + kDotGap;
         }
       }
-      if (dotCount > 0) {
-        cursor += dotsLength + kDotGap;
-      }
-      for (const auto direction : others) {
-        layChevrons(direction);
+      for (std::size_t i = 0; i < item.rhombuses.size(); ++i) {
+        Glyph* node = item.rhombuses[i];
+        if (node == nullptr) {
+          continue;
+        }
+        node->setVisible(i < rhombusCount);
+        if (i < rhombusCount) {
+          node->setColor(color);
+          place(node, cursor, rowCentre - rhombus * 0.5F);
+          cursor += rhombus + kDotGap;
+        }
       }
     }
 

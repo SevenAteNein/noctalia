@@ -26,19 +26,16 @@ namespace shell::dock {
   struct DockInstance;
   struct DockSnapshot;
 
-  // show_other_screens: chevrons in each of the eight screen directions (dock_model.h).
-  inline constexpr std::size_t kDockChevronDirections = 8;
-  // show_other_screens: at most this many chevrons per direction and stacked minimised lines.
-  inline constexpr std::size_t kDockMaxChevrons = 3;
+  // show_other_screens: at most this many rhombuses and stacked minimised lines.
+  inline constexpr std::size_t kDockMaxRhombuses = 3;
   inline constexpr std::size_t kDockMaxMinimizedLines = 3;
 
   struct DockItemView {
     InputArea* area = nullptr;
     std::array<Box*, 3> dotIndicators{};
     Box* minimizedIndicator = nullptr;
-    // show_other_screens: chevrons by ScreenDirection (left, right, up, down, then the diagonals up-left,
-    // up-right, down-left, down-right), and the minimised lines.
-    std::array<std::array<Glyph*, kDockMaxChevrons>, kDockChevronDirections> chevrons{};
+    // show_other_screens: a rhombus per window on another screen, and the minimised lines.
+    std::array<Glyph*, kDockMaxRhombuses> rhombuses{};
     std::array<Box*, kDockMaxMinimizedLines> minimizedLines{};
     // pinned_separator: drawn by the first unpinned item, in the gap before it.
     Box* separator = nullptr;

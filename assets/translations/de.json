@@ -2029,7 +2029,7 @@
           "label": "Instanzanzahl anzeigen"
         },
         "show-other-screens": {
-          "description": "Ein Pfeil zeigt zum Bildschirm jedes Fensters, das eine App anderswo hat; jedes minimierte Fenster bekommt einen eigenen Strich",
+          "description": "Eine Raute steht für jedes Fenster, das eine App auf einem anderen Bildschirm hat; jedes minimierte Fenster bekommt einen eigenen Strich",
           "label": "Andere Bildschirme anzeigen"
         },
         "show-running": {
