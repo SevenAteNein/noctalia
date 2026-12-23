@@ -24,7 +24,7 @@
 
 namespace {
 
-  constexpr float kPanelWidth = 400.0F;
+  constexpr float kPanelWidth = 460.0F;
   constexpr float kPanelHeight = 460.0F;
   constexpr int kWorkStartHour = 8; // plan mode marks zones where the moment is in [start, end)
   constexpr int kWorkEndHour = 20;
@@ -86,6 +86,8 @@ void WorldClockPanel::create() {
 
   auto rootLayout = ui::column({
       .out = &m_rootLayout,
+      // Stretch hands the scroll view the panel's width; centred, it keeps its own 260 px.
+      .align = FlexAlign::Stretch,
       .gap = Style::spaceSm * scale,
   });
 
@@ -338,7 +340,7 @@ void WorldClockPanel::rebuildRows() {
     });
 
     // Name (or its editor) and the zone with its offset.
-    auto names = ui::column({.gap = 0.0F, .flexGrow = 1.0F});
+    auto names = ui::column({.align = FlexAlign::Start, .gap = 0.0F, .flexGrow = 1.0F});
     if (m_editing == id) {
       names->addChild(ui::input({
           .value = zone.label.empty() ? world_clock::cityName(id) : zone.label,
@@ -387,33 +389,34 @@ void WorldClockPanel::rebuildRows() {
     }));
     row->addChild(std::move(times));
 
-    // Order, bar, name, remove.
+    // Order, bar, name, remove: close together, to leave the zone its room.
+    auto actions = ui::row({.align = FlexAlign::Center, .gap = 0.0F});
     auto up = iconButton("chevron-up", i18n::tr("world-clock.move-up"), [this, id, index] {
       world_clock::Store::instance().move(id, index - 1);
       markDirty();
     });
     up->setEnabled(index > 0);
-    row->addChild(std::move(up));
+    actions->addChild(std::move(up));
     auto down = iconButton("chevron-down", i18n::tr("world-clock.move-down"), [this, id, index] {
       world_clock::Store::instance().move(id, index + 1);
       markDirty();
     });
     down->setEnabled(index + 1 < zones.size());
-    row->addChild(std::move(down));
+    actions->addChild(std::move(down));
     const bool onBar = zone.onBar;
-    row->addChild(iconButton(
+    actions->addChild(iconButton(
         onBar ? "eye" : "eye-off", i18n::tr(onBar ? "world-clock.hide-from-bar" : "world-clock.show-on-bar"),
         [this, id, onBar] {
           world_clock::Store::instance().setOnBar(id, !onBar);
           markDirty();
         }
     ));
-    row->addChild(iconButton("pencil", i18n::tr("world-clock.rename"), [this, id] {
+    actions->addChild(iconButton("pencil", i18n::tr("world-clock.rename"), [this, id] {
       m_editing = m_editing == id ? std::string{} : id;
       markDirty();
     }));
     const bool confirming = m_confirmRemove == id;
-    row->addChild(iconButton(
+    actions->addChild(iconButton(
         confirming ? "check" : "trash", i18n::tr(confirming ? "world-clock.confirm-remove" : "world-clock.remove"),
         [this, id, confirming] {
           if (confirming) {
@@ -425,6 +428,8 @@ void WorldClockPanel::rebuildRows() {
           markDirty();
         }
     ));
+
+    row->addChild(std::move(actions));
 
     m_list->addChild(std::move(row));
     m_rows.push_back(view);
