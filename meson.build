@@ -89,6 +89,9 @@ md4c_dep            = dependency('md4c')
 nlohmann_dep        = dependency('nlohmann_json')
 tomlplusplus_dep    = dependency('tomlplusplus')
 libical_dep         = dependency('libical')
+# The clock's auxiliary calendar (src/time/aux_calendar.cpp). Already
+# among the libraries above: libqalculate and libical use it too.
+icu_dep             = dependency('icu-i18n', include_type: 'system')
 pam_dep             = cc.find_library('pam')
 dl_dep              = cpp.find_library('dl', required: false)
 
@@ -909,6 +912,7 @@ _noctalia_sources = files(
   'src/system/weather_service.cpp',
   'src/time/time_service.cpp',
   'src/time/time_format.cpp',
+  'src/time/aux_calendar.cpp',
   'src/shell/calendar/calendar_view.cpp',
   'src/scripting/ui/pixel_stream_view.cpp',
   'src/scripting/ui/ui_tree_reconciler.cpp',
@@ -1059,6 +1063,7 @@ _noctalia_system_dependencies = [
   nlohmann_dep,
   libxml2_dep,
   libical_dep,
+  icu_dep,
   md4c_dep,
   tomlplusplus_dep,
   libwebp_dep,

@@ -1,5 +1,6 @@
 #include "shell/bar/widgets/clock_widget.h"
 
+#include "i18n/i18n_service.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
@@ -29,6 +30,7 @@ namespace {
 ClockWidget::ClockWidget(wl_output* /*output*/, Options options)
     : m_format(std::move(options.format)), m_verticalFormat(std::move(options.verticalFormat)),
       m_tooltipFormat(std::move(options.tooltipFormat)), m_timezone(std::move(options.timezone)),
+      m_auxCalendar(options.auxCalendar),
       m_labelShowsSeconds(formatShowsSeconds(m_format) || formatShowsSeconds(m_verticalFormat)),
       m_tooltipShowsSeconds(formatShowsSeconds(m_tooltipFormat)) {}
 
@@ -84,14 +86,31 @@ std::string ClockWidget::formatTimeText() const {
 }
 
 std::string ClockWidget::formatTooltipText() const {
-  if (m_tooltipFormat.empty()) {
-    return {};
+  std::string text;
+  if (!m_tooltipFormat.empty()) {
+    text = m_timezone.empty() ? formatLocalTime(m_tooltipFormat.c_str())
+                              : formatTimezoneTime(m_tooltipFormat.c_str(), m_timezone);
   }
 
-  if (!m_timezone.empty()) {
-    return formatTimezoneTime(m_tooltipFormat.c_str(), m_timezone);
+  // Today in the second calendar, on a line of its own below the
+  // tooltip format's text, if any. Worked out once per day and language.
+  if (m_auxCalendar != AuxCalendar::None) {
+    const std::string today =
+        m_timezone.empty() ? formatLocalTime("{:%Y-%m-%d}") : formatTimezoneTime("{:%Y-%m-%d}", m_timezone);
+    const std::string_view language = i18n::Service::instance().language();
+    std::string key = today + ' ' + std::string(language);
+    if (key != m_auxCalendarFor) {
+      m_auxCalendarText = formatAuxCalendarDate(m_auxCalendar, today, language);
+      m_auxCalendarFor = std::move(key);
+    }
+    if (!m_auxCalendarText.empty()) {
+      if (!text.empty()) {
+        text += '\n';
+      }
+      text += m_auxCalendarText;
+    }
   }
-  return formatLocalTime(m_tooltipFormat.c_str());
+  return text;
 }
 
 void ClockWidget::create() {

@@ -3255,6 +3255,15 @@
         "after": "Danach",
         "always": "Immer",
         "auto": "Auto",
+        "aux-calendar": {
+          "buddhist": "Buddhistisch",
+          "french-revolutionary": "Französischer Revolutionskalender",
+          "hebrew": "Hebräisch",
+          "islamic": "Islamisch",
+          "japanese": "Japanisch",
+          "julian": "Julianisch",
+          "none": "Keiner"
+        },
         "before": "Davor",
         "both": "Beide",
         "compact": "Kompakt",
@@ -3348,6 +3357,10 @@
         "artist-first": {
           "description": "Zeige den Künstler vor dem Titelnamen (Künstler - Titel)",
           "label": "Künstler zuerst"
+        },
+        "aux-calendar": {
+          "description": "Diese Einstellung zeigt einen nicht-gregorianischen Kalender deiner Wahl in einem Tooltip an, der erscheint, wenn der Mauszeiger über dem Kalender-Widget schwebt.",
+          "label": "Tooltip mit Zusatzkalender hinzufügen"
         },
         "bands": {
           "description": "Anzahl der Visualizer-Bänder",
@@ -3999,6 +4012,21 @@
     },
     "file": {
       "unknown": "Unbekannt"
+    },
+    "french-republican": {
+      "complementary-date": "{name} des Jahres {year}",
+      "complementary-days": {
+        "convictions": "Fest der Meinung",
+        "honours": "Fest der Belohnungen",
+        "labour": "Fest der Arbeit",
+        "revolution": "Fest der Revolution",
+        "talent": "Fest des Genies",
+        "virtue": "Fest der Tugend"
+      },
+      "date": "{day}. {month} des Jahres {year}"
+    },
+    "julian": {
+      "date": "{date} a. St."
     },
     "relative": {
       "days-ago": "vor {count} Tag",

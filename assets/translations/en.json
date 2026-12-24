@@ -4549,6 +4549,15 @@
         "after": "After",
         "always": "Always",
         "auto": "Auto",
+        "aux-calendar": {
+          "buddhist": "Buddhist",
+          "french-revolutionary": "French revolutionary",
+          "hebrew": "Hebrew",
+          "islamic": "Islamic",
+          "japanese": "Japanese",
+          "julian": "Julian",
+          "none": "None"
+        },
         "before": "Before",
         "both": "Both",
         "compact": "Compact",
@@ -4645,6 +4654,10 @@
         "artist-first": {
           "description": "Show the artist before the track title (Artist - Title)",
           "label": "Artist First"
+        },
+        "aux-calendar": {
+          "description": "This setting displays a non-Gregorian calendar of the user's choice in a tooltip that appears when the cursor hovers over the calendar widget.",
+          "label": "Add an auxiliary calendar tooltip"
         },
         "bands": {
           "description": "Number of visualizer bands",
@@ -5417,6 +5430,35 @@
     },
     "file": {
       "unknown": "Unknown"
+    },
+    "french-republican": {
+      "complementary-date": "{name}, Year {year}",
+      "complementary-days": {
+        "convictions": "Celebration of Convictions",
+        "honours": "Celebration of Honours",
+        "labour": "Celebration of Labour",
+        "revolution": "Celebration of the Revolution",
+        "talent": "Celebration of Talent",
+        "virtue": "Celebration of Virtue"
+      },
+      "date": "{day} {month}, Year {year}",
+      "months": {
+        "brumaire": "Brumaire",
+        "floreal": "Floréal",
+        "frimaire": "Frimaire",
+        "fructidor": "Fructidor",
+        "germinal": "Germinal",
+        "messidor": "Messidor",
+        "nivose": "Nivôse",
+        "pluviose": "Pluviôse",
+        "prairial": "Prairial",
+        "thermidor": "Thermidor",
+        "vendemiaire": "Vendémiaire",
+        "ventose": "Ventôse"
+      }
+    },
+    "julian": {
+      "date": "{date} O.S."
     },
     "relative": {
       "days-ago": "{count} day ago",

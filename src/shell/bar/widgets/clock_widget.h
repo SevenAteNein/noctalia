@@ -1,6 +1,7 @@
 #pragma once
 
 #include "shell/bar/widget.h"
+#include "time/aux_calendar.h"
 
 #include <cstdint>
 #include <string>
@@ -15,6 +16,8 @@ public:
     std::string verticalFormat;
     std::string tooltipFormat;
     std::string timezone;
+    // A second calendar in the tooltip.
+    AuxCalendar auxCalendar = AuxCalendar::None;
   };
 
   ClockWidget(wl_output* output, Options options);
@@ -31,6 +34,10 @@ private:
   std::string m_verticalFormat;
   std::string m_tooltipFormat;
   std::string m_timezone;
+  // The second calendar, and its date for the day and language in m_auxCalendarFor
+  AuxCalendar m_auxCalendar = AuxCalendar::None;
+  mutable std::string m_auxCalendarFor;
+  mutable std::string m_auxCalendarText;
   // Classified once at construction: wantsSecondTicks() runs on every poll
   // preparation, and the formats never change after the widget is built.
   bool m_labelShowsSeconds = false;
