@@ -892,7 +892,8 @@
     "errors": {
       "lock-body": "Das Sitzungssperrprotokoll ist nicht verfügbar.",
       "lock-title": "Sperre nicht verfügbar"
-    }
+    },
+    "reopen-windows": "Fenster beim nächsten Start automatisch wieder öffnen?"
   },
   "settings": {
     "actions": {

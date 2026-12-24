@@ -18,6 +18,7 @@ class CountdownRing;
 class Renderer;
 class ConfigService;
 class SessionActionRunner;
+class Toggle;
 
 class SessionPanel : public Panel {
 public:
@@ -72,6 +73,11 @@ private:
   bool gridEnabled() const;
   std::size_t visibleColumnCount() const;
   std::size_t visibleRowCount() const;
+  // Whether Umbriel reopens the open windows at the next start, asked once per opening; empty where Umbriel does not
+  // offer it (another compositor, or an Umbriel without it), and then the panel has no such line.
+  std::optional<bool> reopenWindows() const;
+  void setReopenWindows(bool reopen);
+  float reopenRowHeight() const;
 
   GridView* m_rootLayout = nullptr;
   std::vector<SessionPanelActionConfig> m_visibleEntries;
@@ -83,4 +89,8 @@ private:
   bool m_actionQueued = false;
   ConfigService* m_config = nullptr;
   SessionActionRunner* m_actionRunner = nullptr;
+  Flex* m_reopenRow = nullptr;
+  Toggle* m_reopenToggle = nullptr;
+  mutable bool m_reopenAsked = false;
+  mutable std::optional<bool> m_reopenWindows;
 };

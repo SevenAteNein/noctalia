@@ -1,5 +1,6 @@
 #include "shell/session/session_panel.h"
 
+#include "compositors/umbriel/umbriel_runtime.h"
 #include "config/config_service.h"
 #include "core/deferred_call.h"
 #include "core/input/keybind_matcher.h"
@@ -19,6 +20,7 @@
 #include "util/string_utils.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -46,6 +48,44 @@ namespace {
       return ButtonVariant::Ghost;
     }
     return ButtonVariant::Default;
+  }
+
+  // `umbriel reopen-apps <word>`: "status" asks whether the open windows come back at the next start, "on" and "off"
+  // answer it. Umbriel keeps the answer and acts on it at every shutdown or reboot, from this menu or a terminal.
+  // Empty when Umbriel does not answer.
+  std::optional<bool> askUmbrielReopen(std::string_view word) {
+    const std::string socket = compositors::umbriel::findSocketPath();
+    if (socket.empty()) {
+      return std::nullopt;
+    }
+    std::string payload =
+        nlohmann::json{{"cmd", "reopen-apps"}, {"args", nlohmann::json::array({std::string(word)})}}.dump();
+    payload.push_back('\n');
+    const auto reply = compositors::umbriel::exchange(socket, payload, std::chrono::milliseconds(500));
+    if (!reply.json.has_value() || !reply.json->is_object()) {
+      return std::nullopt;
+    }
+    const auto ok = reply.json->find("ok");
+    if (ok == reply.json->end() || !ok->is_object()) {
+      return std::nullopt;
+    }
+    const auto reopen = ok->find("reopen");
+    if (reopen == ok->end() || !reopen->is_boolean()) {
+      return std::nullopt;
+    }
+    return reopen->get<bool>();
+  }
+
+  // The size of the bar's own text: a bar widget's label is the body size times the bar's scale and font scale.
+  float barFontSize(const ConfigService* config) {
+    if (config != nullptr) {
+      for (const BarConfig& bar : config->config().bars) {
+        if (bar.enabled) {
+          return Style::fontSizeBody * bar.scale * bar.fontScale;
+        }
+      }
+    }
+    return Style::fontSizeBody;
   }
 
 } // namespace
@@ -97,7 +137,33 @@ float SessionPanel::preferredHeight() const {
   const float h = kActionButtonMinHeight * static_cast<float>(rows)
       + gap * static_cast<float>(rows > 1 ? rows - 1 : 0)
       + Style::panelPadding * 2.0F;
-  return std::ceil(scaled(h));
+  // The question whether the windows come back takes one more line under the buttons.
+  const float reopen = reopenWindows().has_value() ? std::ceil(scaled(gap)) + reopenRowHeight() : 0.0F;
+  return std::ceil(scaled(h)) + reopen;
+}
+
+std::optional<bool> SessionPanel::reopenWindows() const {
+  if (!m_reopenAsked) {
+    m_reopenAsked = true;
+    m_reopenWindows = askUmbrielReopen("status");
+  }
+  return m_reopenWindows;
+}
+
+void SessionPanel::setReopenWindows(bool reopen) {
+  const std::optional<bool> now = askUmbrielReopen(reopen ? "on" : "off");
+  if (!now.has_value()) {
+    kLog.warn("session panel: Umbriel did not take the choice to reopen the windows");
+  }
+  m_reopenWindows = now.value_or(!reopen);
+  if (m_reopenToggle != nullptr) {
+    m_reopenToggle->setChecked(*m_reopenWindows);
+  }
+}
+
+// One line of the bar's text, or a small control's height if that is taller.
+float SessionPanel::reopenRowHeight() const {
+  return std::ceil(std::max(scaled(Style::controlHeightSm), barFontSize(m_config) * 1.6F));
 }
 
 std::size_t SessionPanel::entryCountForLayout() const {
@@ -164,7 +230,33 @@ void SessionPanel::create() {
     }
   }
 
-  setRoot(std::move(rootLayout));
+  // The buttons, and under them the question whether the windows come back at the next start: its text in the bar's
+  // size, its switch at the end of the line (at the start in right-to-left languages, as the row mirrors).
+  auto content = ui::node({});
+  content->addChild(std::move(rootLayout));
+  m_reopenRow = nullptr;
+  m_reopenToggle = nullptr;
+  if (const std::optional<bool> reopen = reopenWindows(); reopen.has_value()) {
+    content->addChild(ui::row(
+        {.out = &m_reopenRow, .align = FlexAlign::Center, .gap = Style::spaceSm * scale},
+        ui::label({
+            .text = i18n::tr("session.reopen-windows"),
+            .fontSize = barFontSize(m_config),
+            .color = colorSpecFromRole(ColorRole::OnSurface),
+            .maxLines = 1,
+            .ellipsize = TextEllipsize::End,
+            .flexGrow = 1.0F,
+        }),
+        ui::toggle({
+            .out = &m_reopenToggle,
+            .checkedImmediate = *reopen,
+            .toggleSize = ToggleSize::Small,
+            .scale = scale,
+            .onChange = [this](bool on) { setReopenWindows(on); },
+        })
+    ));
+  }
+  setRoot(std::move(content));
 
   if (m_animations != nullptr) {
     root()->setAnimationManager(m_animations);
@@ -588,7 +680,16 @@ void SessionPanel::doLayout(Renderer& renderer, float width, float height) {
     return;
   }
 
-  m_rootLayout->setSize(width, height);
+  // The question takes the bottom line, the buttons the rest.
+  float buttonsHeight = height;
+  if (m_reopenRow != nullptr) {
+    const float rowHeight = reopenRowHeight();
+    buttonsHeight = std::max(0.0F, height - rowHeight - std::ceil(scaled(Style::spaceMd)));
+    m_reopenRow->setPosition(0.0F, height - rowHeight);
+    m_reopenRow->setSize(width, rowHeight);
+    m_reopenRow->layout(renderer);
+  }
+  m_rootLayout->setSize(width, buttonsHeight);
   m_rootLayout->layout(renderer);
 
   for (Button* button : m_visibleButtons) {
@@ -605,6 +706,10 @@ void SessionPanel::onClose() {
   m_pendingCountdown.reset();
   m_selectedIndex.reset();
   m_rootLayout = nullptr;
+  m_reopenRow = nullptr;
+  m_reopenToggle = nullptr;
+  m_reopenAsked = false;
+  m_reopenWindows.reset();
   m_visibleEntries.clear();
   m_visibleButtons.clear();
   m_countdownOverlays.clear();

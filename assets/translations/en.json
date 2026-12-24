@@ -1125,7 +1125,8 @@
     "errors": {
       "lock-body": "The session lock protocol is not available.",
       "lock-title": "Lock unavailable"
-    }
+    },
+    "reopen-windows": "Automatically reopen windows at next boot?"
   },
   "settings": {
     "actions": {
