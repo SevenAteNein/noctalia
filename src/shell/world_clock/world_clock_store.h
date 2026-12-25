@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -29,6 +30,8 @@ namespace world_clock {
   // of plain ids. Entries without an id are skipped, and of repeated ids the first is kept;
   // nullopt when the text is not a JSON array. Ids are not checked against the timezone database.
   [[nodiscard]] std::optional<std::vector<Zone>> parseZones(std::string_view json);
+  // The whole file; nullopt when it can't be read.
+  [[nodiscard]] std::optional<std::string> readWholeFile(const std::filesystem::path& path);
   [[nodiscard]] std::string serializeZones(const std::vector<Zone>& zones);
 
   // "+0530" (strftime %z) -> "UTC+05:30"; "+0000" -> "UTC". Anything else is returned as it is.
@@ -48,6 +51,10 @@ namespace world_clock {
     bool remove(std::string_view id);
     // Moves the zone to `index` in the list (clamped).
     bool move(std::string_view id, std::size_t index);
+    // Puts `next` where `id` is, for a device zone changing places with one in the list; the entry
+    // keeps being on the bar or not. Without `id`, `next` goes to the front; a `next` already in the
+    // list, or an empty one, isn't added again.
+    void swapIn(std::string_view id, std::string_view next);
     bool setLabel(std::string_view id, std::string_view label);
     bool setOnBar(std::string_view id, bool onBar);
 

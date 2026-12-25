@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <nlohmann/json.hpp>
 #include <system_error>
 
@@ -42,7 +43,7 @@ namespace world_clock {
       if (path.empty()) {
         return std::nullopt;
       }
-      const auto text = FileUtils::readSmallTextFile(path);
+      const auto text = readWholeFile(path);
       if (!text.has_value()) {
         return std::nullopt;
       }
@@ -96,6 +97,14 @@ namespace world_clock {
       zones.push_back(std::move(zone));
     }
     return zones;
+  }
+
+  std::optional<std::string> readWholeFile(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+      return std::nullopt;
+    }
+    return std::string(std::istreambuf_iterator<char>(in), {});
   }
 
   std::string serializeZones(const std::vector<Zone>& zones) {
@@ -227,6 +236,25 @@ namespace world_clock {
       save();
     }
     return true;
+  }
+
+  void Store::swapIn(std::string_view id, std::string_view next) {
+    ensureLoaded();
+    const std::string zone = trimmed(next);
+    const bool wanted = !zone.empty() && isValidTimezone(zone) && find(zone) == m_zones.end();
+    if (const auto it = find(id); it != m_zones.end()) {
+      if (wanted) {
+        *it = Zone{.id = zone, .onBar = it->onBar};
+      } else {
+        m_zones.erase(it);
+      }
+    } else if (wanted) {
+      m_zones.insert(m_zones.begin(), Zone{.id = zone, .onBar = false});
+    } else {
+      return;
+    }
+    ++m_revision;
+    save();
   }
 
   bool Store::setLabel(std::string_view id, std::string_view label) {

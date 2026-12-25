@@ -3,6 +3,10 @@
 
 #include "shell/world_clock/world_clock_store.h"
 #include "tests/test_check.h"
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <unistd.h>
 
 int main() {
   using world_clock::Zone;
@@ -34,5 +38,16 @@ int main() {
   TEST_CHECK(world_clock::utcOffsetLabel("-0800") == "UTC-08:00");
   TEST_CHECK(world_clock::utcOffsetLabel("+0000") == "UTC");
   TEST_CHECK(world_clock::utcOffsetLabel("CET") == "CET");
+  // The file is written over several lines, and all of them are read back.
+  const auto path = std::filesystem::temp_directory_path() / ("noctalia-world-clock-" + std::to_string(::getpid()));
+  {
+    std::ofstream out(path, std::ios::trunc);
+    out << world_clock::serializeZones(*zones) << '\n';
+  }
+  const auto text = world_clock::readWholeFile(path);
+  std::filesystem::remove(path);
+  TEST_CHECK(text.has_value());
+  TEST_CHECK(world_clock::parseZones(*text) == zones);
+
   return 0;
 }
