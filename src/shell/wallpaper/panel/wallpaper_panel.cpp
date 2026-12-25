@@ -59,6 +59,9 @@ namespace {
   // The palette button only opens the picker dialog, so it stays compact and long names ellipsize.
   constexpr float kPaletteButtonMinWidth = 96.0F;
   constexpr float kCurrentColumnWidth = 300.0F; // the left column: screens now, and the theme
+  // More theme sources than this (with custom palettes there are four) are wider than the column as
+  // tabs, "Benutzerdefiniert" above all; they become a dropdown.
+  constexpr std::size_t kMaxPaletteSourceTabs = 3;
   constexpr float kThemeRowGap = Style::spaceSm;
   constexpr float kTileAspect = 0.78F; // height / width, leaves room for label under widescreen thumb
 
@@ -612,10 +615,10 @@ void WallpaperPanel::create() {
   // Only offer palette sources that actually have palettes; Community/Custom are empty
   // when nothing is fetched/installed, and selecting them would do nothing.
   m_paletteSourceOrder.clear();
-  std::vector<ui::SegmentedOption> paletteSourceOptions;
+  std::vector<std::string> paletteSourceLabels;
   const auto addPaletteSource = [&](PaletteSource source, const char* labelKey) {
     m_paletteSourceOrder.push_back(source);
-    paletteSourceOptions.push_back({.label = i18n::tr(labelKey)});
+    paletteSourceLabels.push_back(i18n::tr(labelKey));
   };
   addPaletteSource(PaletteSource::Builtin, "settings.options.theme.source.built-in");
   addPaletteSource(PaletteSource::Wallpaper, "settings.options.theme.source.wallpaper");
@@ -626,38 +629,36 @@ void WallpaperPanel::create() {
     addPaletteSource(PaletteSource::Custom, "settings.options.theme.source.custom");
   }
 
-  current->addChild(
-      ui::segmented({
-          .out = &m_paletteSourceSegmented,
-          .options = std::move(paletteSourceOptions),
-          .selectedIndex = static_cast<std::size_t>(0),
-          .scale = scale,
-          .compact = true,
-          .surfaceOpacity = panelCardOpacity(),
-          .onChange = [this](std::size_t index) {
-            if (m_syncingThemeControls || m_config == nullptr) {
-              return;
-            }
-            const std::optional<PaletteSource> source = paletteSourceForSegment(index);
-            if (!source.has_value()) {
-              return;
-            }
-            // Repopulate the palette picker for the newly chosen source, then apply.
-            WallpaperFavorite seed = activeThemeSettings();
-            seed.paletteSource = source;
-            if (m_themeModeSegmented != nullptr) {
-              seed.themeMode = themeModeFromSegmentIndex(m_themeModeSegmented->selectedIndex());
-            }
-            m_syncingThemeControls = true;
-            rebuildPalettePicker(&seed);
-            m_syncingThemeControls = false;
-
-            applyThemeFromControls();
-            m_dirty = true;
-            PanelManager::instance().refresh();
-          },
-      })
-  );
+  if (paletteSourceLabels.size() <= kMaxPaletteSourceTabs) {
+    std::vector<ui::SegmentedOption> tabs;
+    tabs.reserve(paletteSourceLabels.size());
+    for (auto& label : paletteSourceLabels) {
+      tabs.push_back({.label = std::move(label)});
+    }
+    current->addChild(
+        ui::segmented({
+            .out = &m_paletteSourceSegmented,
+            .options = std::move(tabs),
+            .selectedIndex = static_cast<std::size_t>(0),
+            .scale = scale,
+            .compact = true,
+            .surfaceOpacity = panelCardOpacity(),
+            .onChange = [this](std::size_t index) { onPaletteSourceChosen(index); },
+        })
+    );
+  } else {
+    current->addChild(
+        ui::select({
+            .out = &m_paletteSourceSelect,
+            .options = std::move(paletteSourceLabels),
+            .selectedIndex = static_cast<std::size_t>(0),
+            .fontSize = Style::fontSizeBody * scale,
+            .controlHeight = themeControlHeight,
+            .surfaceOpacity = panelCardOpacity(),
+            .onSelectionChanged = [this](std::size_t index, std::string_view) { onPaletteSourceChosen(index); },
+        })
+    );
+  }
   current->addChild(
       ui::button({
           .out = &m_paletteButton,
@@ -1073,6 +1074,9 @@ void WallpaperPanel::onPanelCardOpacityChanged(float opacity) {
   if (m_paletteSourceSegmented != nullptr) {
     m_paletteSourceSegmented->setSurfaceOpacity(opacity);
   }
+  if (m_paletteSourceSelect != nullptr) {
+    m_paletteSourceSelect->setSurfaceOpacity(opacity);
+  }
   if (m_paletteButton != nullptr) {
     m_paletteButton->setSurfaceOpacity(opacity);
   }
@@ -1185,6 +1189,7 @@ void WallpaperPanel::onClose() {
   m_closeButton = nullptr;
   m_themeModeSegmented = nullptr;
   m_paletteSourceSegmented = nullptr;
+  m_paletteSourceSelect = nullptr;
   m_paletteButton = nullptr;
   m_grid = nullptr;
   m_loadingBox = nullptr;
@@ -1710,20 +1715,18 @@ void WallpaperPanel::openPalettePicker() {
   }
 
   const char* titleKey = "settings.schema.appearance.builtin-palette.label";
-  if (m_paletteSourceSegmented != nullptr) {
-    switch (paletteSourceForSegment(m_paletteSourceSegmented->selectedIndex()).value_or(PaletteSource::Builtin)) {
-    case PaletteSource::Builtin:
-      break;
-    case PaletteSource::Wallpaper:
-      titleKey = "settings.schema.appearance.wallpaper-generation-scheme.label";
-      break;
-    case PaletteSource::Community:
-      titleKey = "settings.schema.appearance.community-palette.label";
-      break;
-    case PaletteSource::Custom:
-      titleKey = "settings.schema.appearance.custom-palette.label";
-      break;
-    }
+  switch (chosenPaletteSource().value_or(PaletteSource::Builtin)) {
+  case PaletteSource::Builtin:
+    break;
+  case PaletteSource::Wallpaper:
+    titleKey = "settings.schema.appearance.wallpaper-generation-scheme.label";
+    break;
+  case PaletteSource::Community:
+    titleKey = "settings.schema.appearance.community-palette.label";
+    break;
+  case PaletteSource::Custom:
+    titleKey = "settings.schema.appearance.custom-palette.label";
+    break;
   }
 
   SearchPickerDialog::open(
@@ -1758,6 +1761,39 @@ std::optional<PaletteSource> WallpaperPanel::paletteSourceForSegment(std::size_t
     return std::nullopt;
   }
   return m_paletteSourceOrder[index];
+}
+
+std::optional<PaletteSource> WallpaperPanel::chosenPaletteSource() const {
+  if (m_paletteSourceSegmented != nullptr) {
+    return paletteSourceForSegment(m_paletteSourceSegmented->selectedIndex());
+  }
+  if (m_paletteSourceSelect != nullptr) {
+    return paletteSourceForSegment(m_paletteSourceSelect->selectedIndex());
+  }
+  return std::nullopt;
+}
+
+void WallpaperPanel::onPaletteSourceChosen(std::size_t index) {
+  if (m_syncingThemeControls || m_config == nullptr) {
+    return;
+  }
+  const std::optional<PaletteSource> source = paletteSourceForSegment(index);
+  if (!source.has_value()) {
+    return;
+  }
+  // Repopulate the palette picker for the newly chosen source, then apply.
+  WallpaperFavorite seed = activeThemeSettings();
+  seed.paletteSource = source;
+  if (m_themeModeSegmented != nullptr) {
+    seed.themeMode = themeModeFromSegmentIndex(m_themeModeSegmented->selectedIndex());
+  }
+  m_syncingThemeControls = true;
+  rebuildPalettePicker(&seed);
+  m_syncingThemeControls = false;
+
+  applyThemeFromControls();
+  m_dirty = true;
+  PanelManager::instance().refresh();
 }
 
 std::size_t WallpaperPanel::segmentForPaletteSource(PaletteSource source) const {
@@ -1824,10 +1860,13 @@ void WallpaperPanel::syncThemeControls() {
       themeModeSegmentIndex(themeSettings.themeMode.value_or(m_config->config().theme.mode))
   );
 
+  const std::size_t sourceIndex =
+      themeSettings.paletteSource.has_value() ? segmentForPaletteSource(*themeSettings.paletteSource) : 0;
   if (m_paletteSourceSegmented != nullptr) {
-    const std::size_t sourceIndex =
-        themeSettings.paletteSource.has_value() ? segmentForPaletteSource(*themeSettings.paletteSource) : 0;
     m_paletteSourceSegmented->setSelectedIndex(sourceIndex);
+  }
+  if (m_paletteSourceSelect != nullptr) {
+    m_paletteSourceSelect->setSelectedIndexSilently(sourceIndex);
   }
 
   rebuildPalettePicker(&themeSettings);
@@ -1989,8 +2028,8 @@ WallpaperFavorite WallpaperPanel::themeFromControls() const {
   if (m_themeModeSegmented != nullptr) {
     theme.themeMode = themeModeFromSegmentIndex(m_themeModeSegmented->selectedIndex());
   }
-  if (m_paletteSourceSegmented != nullptr) {
-    theme.paletteSource = paletteSourceForSegment(m_paletteSourceSegmented->selectedIndex());
+  if (const auto source = chosenPaletteSource(); source.has_value()) {
+    theme.paletteSource = source;
   }
   if (!m_paletteOptions.empty()) {
     const std::size_t index = m_paletteIndex;

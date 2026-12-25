@@ -121,6 +121,8 @@ private:
   void rebuildPalettePicker(const WallpaperFavorite* theme);
   void openPalettePicker();
   std::optional<PaletteSource> paletteSourceForSegment(std::size_t index) const;
+  [[nodiscard]] std::optional<PaletteSource> chosenPaletteSource() const;
+  void onPaletteSourceChosen(std::size_t index);
   std::size_t segmentForPaletteSource(PaletteSource source) const;
   std::string selectedWallpaperPath() const;
   void appendFilteredFavoriteEntries(
@@ -175,7 +177,9 @@ private:
   Label* m_title = nullptr;
   Button* m_backButton = nullptr;
   Segmented* m_themeModeSegmented = nullptr;
+  // The theme's source: tabs, or a dropdown when all four are offered, which don't fit side by side.
   Segmented* m_paletteSourceSegmented = nullptr;
+  Select* m_paletteSourceSelect = nullptr;
   Button* m_paletteButton = nullptr;
   Select* m_monitorSelect = nullptr;
   Input* m_filterInput = nullptr;
