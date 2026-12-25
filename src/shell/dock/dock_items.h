@@ -35,7 +35,7 @@ namespace shell::dock {
     std::array<Box*, 3> dotIndicators{};
     Box* minimizedIndicator = nullptr;
     // show_other_screens: a rhombus per window on another screen, and the minimised lines.
-    std::array<Glyph*, kDockMaxRhombuses> rhombuses{};
+    std::array<Box*, kDockMaxRhombuses> rhombuses{};
     std::array<Box*, kDockMaxMinimizedLines> minimizedLines{};
     // pinned_separator: drawn by the first unpinned item, in the gap before it.
     Box* separator = nullptr;

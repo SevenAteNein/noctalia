@@ -50,9 +50,9 @@ namespace {
   constexpr float kMinimizedIndicatorLength = 12.0F;
   constexpr float kMinimizedIndicatorThickness = 2.0F;
   constexpr float kMinimizedLineGap = 1.0F;
-  // Larger than a dot, so its corners still read as a rhombus next to one.
-  constexpr float kRhombusSizeRatio = 0.16F; // of the icon size
-  constexpr float kRhombusMinSize = 8.0F;
+  // A rhombus is a square on its corner with the area of a dot, so the two look the same size.
+  constexpr float kRhombusSideRatio = 0.886F;    // of the dot's diameter: sqrt(pi) / 2
+  constexpr float kRhombusDiagonalRatio = 1.253F; // the same square, corner to corner
   constexpr float kSeparatorThickness = 2.0F;
   constexpr float kSeparatorLengthRatio = 0.5F; // of the cell
   constexpr float kCellPad = 6.0F;
@@ -744,17 +744,19 @@ namespace shell::dock {
       );
 
       if (cfg.showOtherScreens) {
-        const float rhombus = std::max(kRhombusMinSize, std::round(iSize * kRhombusSizeRatio));
+        // Turned boxes, not glyphs: a glyph outside the layout stays unmeasured, and so drawn off its
+        // place, until something lays the dock out again.
+        const float side = std::max(kDotMinSize, std::round(iSize * kDotSizeRatio)) * kRhombusSideRatio;
         for (auto& rhombusNode : item.rhombuses) {
-          rhombusNode = static_cast<Glyph*>(areaNode->addChild(
-              ui::glyph({
-                  .glyph = "square-rotated-filled",
-                  .glyphSize = rhombus,
-                  .color = colorSpecFromRole(ColorRole::Secondary),
-                  .width = rhombus,
-                  .height = rhombus,
+          rhombusNode = static_cast<Box*>(areaNode->addChild(
+              ui::box({
+                  .fill = colorSpecFromRole(ColorRole::Secondary),
+                  .radius = 0.0F,
+                  .width = side,
+                  .height = side,
                   .visible = false,
                   .participatesInLayout = false,
+                  .configure = [](Box& box) { box.setRotation(std::numbers::pi_v<float> * 0.25F); },
               })
           ));
         }
@@ -963,7 +965,8 @@ namespace shell::dock {
       const auto iSize = static_cast<float>(cfg.iconSize);
       const float cellMain = iSize + 2.0F * kCellPad;
       const float dot = std::max(kDotMinSize, std::round(iSize * kDotSizeRatio));
-      const float rhombus = std::max(kRhombusMinSize, std::round(iSize * kRhombusSizeRatio));
+      const float side = dot * kRhombusSideRatio;
+      const float rhombus = dot * kRhombusDiagonalRatio; // its length in the row
       const ColorSpec color = colorSpecFromRole(model.active ? ColorRole::Primary : ColorRole::Secondary);
 
       // Positions along the main axis and across it (measured from the cell's start) to x/y.
@@ -1017,14 +1020,17 @@ namespace shell::dock {
         }
       }
       for (std::size_t i = 0; i < item.rhombuses.size(); ++i) {
-        Glyph* node = item.rhombuses[i];
+        Box* node = item.rhombuses[i];
         if (node == nullptr) {
           continue;
         }
         node->setVisible(i < rhombusCount);
         if (i < rhombusCount) {
-          node->setColor(color);
-          place(node, cursor, rowCentre - rhombus * 0.5F);
+          node->setFill(color);
+          // Not rounded: its centre belongs on the dots' line, and its edges are slanted anyway.
+          const float main = cursor + (rhombus - side) * 0.5F;
+          const float cross = rowCentre - side * 0.5F;
+          node->setPosition(vert ? cross : main, vert ? main : cross);
           cursor += rhombus + kDotGap;
         }
       }
