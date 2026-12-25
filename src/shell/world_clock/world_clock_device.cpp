@@ -1,17 +1,13 @@
 #include "shell/world_clock/world_clock_device.h"
 
-#include "core/deferred_call.h"
 #include "core/log.h"
 #include "shell/world_clock/world_clock_store.h"
-#include "system/process.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
-#include <format>
-#include <utility>
 
 namespace world_clock {
 
@@ -78,25 +74,6 @@ namespace world_clock {
       return out;
     }();
     return coordinates;
-  }
-
-  void setDeviceZone(const std::string& zone, std::function<void(std::string error)> done) {
-    process::RunCallbacks callbacks;
-    callbacks.onExit = [zone, done](process::RunResult result) {
-      std::string error;
-      if (!result) {
-        error = result.err;
-        error.erase(error.find_last_not_of(" \t\r\n") + 1);
-        if (error.empty()) {
-          error = std::format("timedatectl: {}", result.exitCode);
-        }
-        kLog.warn("cannot set the timezone to {}: {}", zone, error);
-      }
-      DeferredCall::callLater([done, error = std::move(error)] { done(error); });
-    };
-    if (!process::runAsync({"timedatectl", "set-timezone", zone}, std::move(callbacks))) {
-      DeferredCall::callLater([done] { done("timedatectl"); });
-    }
   }
 
 } // namespace world_clock

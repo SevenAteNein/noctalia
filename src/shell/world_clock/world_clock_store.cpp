@@ -238,25 +238,6 @@ namespace world_clock {
     return true;
   }
 
-  void Store::swapIn(std::string_view id, std::string_view next) {
-    ensureLoaded();
-    const std::string zone = trimmed(next);
-    const bool wanted = !zone.empty() && isValidTimezone(zone) && find(zone) == m_zones.end();
-    if (const auto it = find(id); it != m_zones.end()) {
-      if (wanted) {
-        *it = Zone{.id = zone, .onBar = it->onBar};
-      } else {
-        m_zones.erase(it);
-      }
-    } else if (wanted) {
-      m_zones.insert(m_zones.begin(), Zone{.id = zone, .onBar = false});
-    } else {
-      return;
-    }
-    ++m_revision;
-    save();
-  }
-
   bool Store::setLabel(std::string_view id, std::string_view label) {
     const auto it = find(id);
     if (it == m_zones.end()) {

@@ -24,7 +24,8 @@ class Slider;
 // chosen moment (a day and a half hour, in local time) in every zone instead of now, and marks
 // the zones where it falls within working hours. Compare: the device's zone and the same zones with
 // a strip of hours each, one column per moment, working hours shaded; how far ahead or behind each
-// is; sunrise and sunset; a searchable list to add a zone or to change the device's own.
+// is; sunrise and sunset; a searchable list to add a zone. The device's zone is always the
+// system's.
 // The zones live in world_clock::Store. `panel-open world-clock compare` opens the second tab.
 class WorldClockPanel : public Panel {
 public:
@@ -47,7 +48,6 @@ private:
   void doUpdate(Renderer& renderer) override;
 
   enum class Tab : std::uint8_t { Zones, Compare };
-  enum class Picker : std::uint8_t { None, Add, Device };
 
   [[nodiscard]] std::unique_ptr<Flex> buildZonesPane();
   [[nodiscard]] std::unique_ptr<Flex> buildComparePane();
@@ -56,10 +56,9 @@ private:
   void loadCompareOptions();
   void saveCompareOption(std::string_view key, int value);
   void syncPanes();
-  void openPicker(Picker mode);
+  void openPicker();
   void rebuildMatches();
   void pickZone(const std::string& zone);
-  void changeDeviceZone(const std::string& zone);
   void showCompareError(const std::string& text);
   void rebuildCompareRows(float width);
   void refreshCompare();
@@ -127,24 +126,20 @@ private:
   Button* m_optionsButton = nullptr;
   Button* m_nowButton = nullptr;
   Label* m_compareError = nullptr;
-  Label* m_pickerTitle = nullptr;
   Input* m_pickerInput = nullptr;
   std::vector<CompareRow> m_compareRows;
   CompareOptions m_options;
   Timer m_tick;
 
   Tab m_tab = Tab::Zones; // kept while Noctalia runs
-  Picker m_picker = Picker::None;
+  bool m_picking = false; // the searchable list is open
   bool m_optionsShown = false;
   bool m_focusPicker = false;
-  bool m_changingDevice = false;
   bool m_compareDirty = true;
   int m_hourOffset = 0; // hours the strips are moved from now
   float m_compareWidth = 0.0F;
-  std::string m_device; // the device's zone
+  std::string m_device; // the system's zone, as last seen
   std::uint64_t m_compareRevision = 0;
-  // Lets a finished timezone change find out that the panel is gone.
-  std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 
   bool m_planning = false;
   int m_planDay = 0;        // days from today

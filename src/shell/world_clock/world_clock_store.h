@@ -51,10 +51,6 @@ namespace world_clock {
     bool remove(std::string_view id);
     // Moves the zone to `index` in the list (clamped).
     bool move(std::string_view id, std::size_t index);
-    // Puts `next` where `id` is, for a device zone changing places with one in the list; the entry
-    // keeps being on the bar or not. Without `id`, `next` goes to the front; a `next` already in the
-    // list, or an empty one, isn't added again.
-    void swapIn(std::string_view id, std::string_view next);
     bool setLabel(std::string_view id, std::string_view label);
     bool setOnBar(std::string_view id, bool onBar);
 

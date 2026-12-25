@@ -171,7 +171,7 @@ void WorldClockPanel::create() {
       .onChange =
           [this](std::size_t index) {
             m_tab = index == 0 ? Tab::Zones : Tab::Compare;
-            m_picker = Picker::None;
+            m_picking = false;
             m_confirmRemove.clear();
             m_compareDirty = true;
             markDirty();
@@ -197,10 +197,7 @@ void WorldClockPanel::create() {
           },
   }));
   auto tools = ui::row({.out = &m_compareTools, .align = FlexAlign::Center, .gap = Style::spaceXs * scale});
-  tools->addChild(toolButton(scale, "pencil", i18n::tr("world-clock.change-device"), [this] {
-    openPicker(Picker::Device);
-  }));
-  tools->addChild(toolButton(scale, "plus", i18n::tr("world-clock.add"), [this] { openPicker(Picker::Add); }));
+  tools->addChild(toolButton(scale, "plus", i18n::tr("world-clock.add"), [this] { openPicker(); }));
   tools->addChild(toolButton(
       scale, "adjustments", i18n::tr("world-clock.options"),
       [this] {
@@ -598,7 +595,7 @@ void WorldClockPanel::doLayout(Renderer& renderer, float width, float height) {
       rebuildRows();
     }
     refreshTimes();
-  } else if (m_picker == Picker::None) {
+  } else if (!m_picking) {
     if (std::string device = world_clock::deviceZone(); device != m_device) {
       m_device = std::move(device);
       m_compareDirty = true;
@@ -623,7 +620,7 @@ void WorldClockPanel::onClose() {
   m_editing.clear();
   m_confirmRemove.clear();
   m_rows.clear();
-  m_picker = Picker::None;
+  m_picking = false;
   m_optionsShown = false;
   m_focusPicker = false;
   m_hourOffset = 0;
@@ -639,7 +636,6 @@ void WorldClockPanel::onClose() {
   m_optionsButton = nullptr;
   m_nowButton = nullptr;
   m_compareError = nullptr;
-  m_pickerTitle = nullptr;
   m_pickerInput = nullptr;
   m_rootLayout = nullptr;
   m_list = nullptr;
@@ -665,10 +661,10 @@ void WorldClockPanel::onOpen(std::string_view context) {
 }
 
 bool WorldClockPanel::dismissTransientUi() {
-  if (m_picker == Picker::None) {
+  if (!m_picking) {
     return false;
   }
-  m_picker = Picker::None;
+  m_picking = false;
   markDirty();
   return true;
 }
@@ -705,7 +701,7 @@ void WorldClockPanel::saveCompareOption(std::string_view key, int value) {
 
 void WorldClockPanel::syncPanes() {
   const bool compare = m_tab == Tab::Compare;
-  const bool picking = compare && m_picker != Picker::None;
+  const bool picking = compare && m_picking;
   m_zonesPane->setVisible(!compare);
   m_planButton->setVisible(!compare);
   m_comparePane->setVisible(compare && !picking);
@@ -859,30 +855,6 @@ void WorldClockPanel::showCompareError(const std::string& text) {
   }
 }
 
-void WorldClockPanel::changeDeviceZone(const std::string& zone) {
-  if (m_changingDevice || zone.empty() || zone == m_device) {
-    return;
-  }
-  m_changingDevice = true;
-  showCompareError({});
-  markDirty();
-  world_clock::setDeviceZone(
-      zone, [this, zone, before = m_device, alive = std::weak_ptr<bool>(m_alive)](const std::string& error) {
-        if (alive.expired()) {
-          return;
-        }
-        m_changingDevice = false;
-        if (error.empty()) {
-          // The two change places, so neither zone is lost.
-          world_clock::Store::instance().swapIn(zone, before);
-        } else {
-          showCompareError(i18n::tr("world-clock.device-failed", "error", error));
-        }
-        markDirty();
-      }
-  );
-}
-
 void WorldClockPanel::rebuildCompareRows(float width) {
   const float scale = contentScale();
   while (!m_compareList->children().empty()) {
@@ -898,7 +870,7 @@ void WorldClockPanel::rebuildCompareRows(float width) {
   // Every row has the same fixed slots, so the hours line up in columns.
   const float gap = Style::spaceSm * scale;
   const float buttonSize = Style::controlHeightSm * scale * 0.85F;
-  const float actionsWidth = buttonSize * 3.0F;
+  const float actionsWidth = buttonSize * 2.0F;
   const float gutter = (Style::scrollbarWidth + Style::scrollbarGap) * scale;
   const int columns = m_options.hoursBefore + m_options.hoursAfter + 1;
   const float stripWidth = width - gutter - kCompareInfoWidth * scale - actionsWidth - 4.0F * gap;
@@ -1031,9 +1003,6 @@ void WorldClockPanel::rebuildCompareRows(float width) {
             markDirty();
           }
       ));
-      auto pin = iconButton("pin-filled", i18n::tr("world-clock.make-device"), [this, id] { changeDeviceZone(id); });
-      pin->setEnabled(!m_changingDevice);
-      actions->addChild(std::move(pin));
       const bool confirming = m_confirmRemove == id;
       actions->addChild(iconButton(
           confirming ? "check" : "trash", i18n::tr(confirming ? "world-clock.confirm-remove" : "world-clock.remove"),
@@ -1171,7 +1140,7 @@ std::unique_ptr<Flex> WorldClockPanel::buildPickerPane() {
   auto head = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm * scale, .fillWidth = true});
   head->addChild(toolButton(scale, "arrow-left", i18n::tr("world-clock.back"), [this] { (void)dismissTransientUi(); }));
   head->addChild(ui::label({
-      .out = &m_pickerTitle,
+      .text = i18n::tr("world-clock.add"),
       .fontSize = Style::fontSizeBody * scale,
       .fontWeight = FontWeight::Bold,
       .color = colorSpecFromRole(ColorRole::OnSurface),
@@ -1200,15 +1169,14 @@ std::unique_ptr<Flex> WorldClockPanel::buildPickerPane() {
   return pane;
 }
 
-void WorldClockPanel::openPicker(Picker mode) {
-  if (m_pickerInput == nullptr || m_pickerTitle == nullptr) {
+void WorldClockPanel::openPicker() {
+  if (m_pickerInput == nullptr) {
     return;
   }
-  m_picker = mode;
+  m_picking = true;
   m_focusPicker = true;
   m_confirmRemove.clear();
   showCompareError({});
-  m_pickerTitle->setText(i18n::tr(mode == Picker::Device ? "world-clock.change-device" : "world-clock.add"));
   m_pickerInput->setValue("");
   rebuildMatches();
   markDirty();
@@ -1249,10 +1217,8 @@ void WorldClockPanel::rebuildMatches() {
 }
 
 void WorldClockPanel::pickZone(const std::string& zone) {
-  const Picker mode = std::exchange(m_picker, Picker::None);
-  if (mode == Picker::Device) {
-    changeDeviceZone(zone);
-  } else if (mode == Picker::Add && world_clock::Store::instance().add(zone) == world_clock::AddResult::Duplicate) {
+  m_picking = false;
+  if (world_clock::Store::instance().add(zone) == world_clock::AddResult::Duplicate) {
     showCompareError(i18n::tr("world-clock.duplicate", "zone", zone));
   }
   markDirty();
