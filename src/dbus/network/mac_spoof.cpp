@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <nlohmann/json.hpp>
 #include <random>
 #include <system_error>
@@ -220,10 +221,10 @@ namespace mac_spoof {
     }
     m_loaded = true;
     if (const auto path = settingsPath(); !path.empty()) {
-      if (const auto text = FileUtils::readSmallTextFile(path); text.has_value()) {
-        if (auto parsed = parseSettings(*text); parsed.has_value()) {
-          m_settings = std::move(*parsed);
-        }
+      // The whole file: it is written over several lines.
+      std::ifstream in(path);
+      if (auto parsed = parseSettings(std::string(std::istreambuf_iterator<char>(in), {})); parsed.has_value()) {
+        m_settings = std::move(*parsed);
       }
     }
   }
