@@ -50,9 +50,9 @@ namespace {
   constexpr float kMinimizedIndicatorLength = 12.0F;
   constexpr float kMinimizedIndicatorThickness = 2.0F;
   constexpr float kMinimizedLineGap = 1.0F;
-  // A rhombus is a square on its corner with the area of a dot, so the two look the same size.
-  constexpr float kRhombusSideRatio = 0.886F;    // of the dot's diameter: sqrt(pi) / 2
-  constexpr float kRhombusDiagonalRatio = 1.253F; // the same square, corner to corner
+  // A triangle with about the area of a dot, so the two look the same size.
+  constexpr float kTriangleWidthRatio = 1.4F;     // of the dot's diameter
+  constexpr float kTriangleGlyphInkWidth = 0.83F; // how much of its square the glyph fills
   constexpr float kSeparatorThickness = 2.0F;
   constexpr float kSeparatorLengthRatio = 0.5F; // of the cell
   constexpr float kCellPad = 6.0F;
@@ -743,19 +743,16 @@ namespace shell::dock {
       );
 
       if (cfg.showOtherScreens) {
-        // Turned boxes, not glyphs: a glyph outside the layout stays unmeasured, and so drawn off its
-        // place, until something lays the dock out again.
-        const float side = std::max(kDotMinSize, std::round(iSize * kDotSizeRatio)) * kRhombusSideRatio;
-        for (auto& rhombusNode : item.rhombuses) {
-          rhombusNode = static_cast<Box*>(areaNode->addChild(
-              ui::box({
-                  .fill = colorSpecFromRole(ColorRole::Secondary),
-                  .radius = 0.0F,
-                  .width = side,
-                  .height = side,
+        const float dot = std::max(kDotMinSize, std::round(iSize * kDotSizeRatio));
+        const float glyphSize = std::round(dot * kTriangleWidthRatio / kTriangleGlyphInkWidth);
+        for (auto& triangle : item.triangles) {
+          triangle = static_cast<Glyph*>(areaNode->addChild(
+              ui::glyph({
+                  .glyph = "triangle-inverted-filled",
+                  .glyphSize = glyphSize,
+                  .color = colorSpecFromRole(ColorRole::Secondary),
                   .visible = false,
                   .participatesInLayout = false,
-                  .configure = [](Box& box) { box.setRotation(std::numbers::pi_v<float> * 0.25F); },
               })
           ));
         }
@@ -917,7 +914,9 @@ namespace shell::dock {
       if (item.separator != nullptr) {
         // pinned_separator: twice the room on each side of the line (dockSeparatorExtraLength).
         const auto spacer = static_cast<float>(shell::dock::dockSeparatorSpacerLength());
-        instance.row->addChild(ui::box({.width = vert ? 1.0F : spacer, .height = vert ? spacer : 1.0F, .opacity = 0.0F}));
+        instance.row->addChild(
+            ui::box({.width = vert ? 1.0F : spacer, .height = vert ? spacer : 1.0F, .opacity = 0.0F})
+        );
       }
       item.area = static_cast<InputArea*>(instance.row->addChild(std::move(areaNode)));
       const float iconScale = model.active ? cfg.activeScale : cfg.inactiveScale;
@@ -956,16 +955,17 @@ namespace shell::dock {
 
     // show_other_screens, along the item's outer edge: a line per minimised window (any screen),
     // stacked from the edge inwards; inside them one row of a dot per window open on this screen,
-    // then a rhombus per window open on another one.
-    void layoutScreenIndicators(DockItemView& item, const DockItemModel& model, const DockConfig& cfg) {
+    // then a downward triangle per window open on another one.
+    void
+    layoutScreenIndicators(DockItemView& item, const DockItemModel& model, const DockConfig& cfg, Renderer& renderer) {
       const DockEdge edge = cfg.position;
       const bool vert = shell::dock::isVerticalEdge(edge);
       const bool outerAtStart = edge == DockEdge::Top || edge == DockEdge::Left;
       const auto iSize = static_cast<float>(cfg.iconSize);
       const float cellMain = iSize + 2.0F * kCellPad;
       const float dot = std::max(kDotMinSize, std::round(iSize * kDotSizeRatio));
-      const float side = dot * kRhombusSideRatio;
-      const float rhombus = dot * kRhombusDiagonalRatio; // its length in the row
+      // Its length in the row: as high as wide, near enough, so the same for a dock on a side.
+      const float triangle = dot * kTriangleWidthRatio;
       const ColorSpec color = colorSpecFromRole(model.active ? ColorRole::Primary : ColorRole::Secondary);
 
       // Positions along the main axis and across it (measured from the cell's start) to x/y.
@@ -993,16 +993,15 @@ namespace shell::dock {
         }
       }
 
-      // The row of dots and rhombuses sits inside the lines.
-      const float rowInset =
-          1.0F + static_cast<float>(lineCount) * (kMinimizedIndicatorThickness + kMinimizedLineGap);
+      // The row of dots and triangles sits inside the lines.
+      const float rowInset = 1.0F + static_cast<float>(lineCount) * (kMinimizedIndicatorThickness + kMinimizedLineGap);
       const float rowCentre = outerAtStart ? rowInset + dot * 0.5F : cellMain - rowInset - dot * 0.5F;
 
       const std::size_t dotCount = std::min(model.openHere, item.dotIndicators.size());
-      const std::size_t rhombusCount = std::min(model.openElsewhere, item.rhombuses.size());
-      const auto marks = static_cast<float>(dotCount + rhombusCount);
+      const std::size_t triangleCount = std::min(model.openElsewhere, item.triangles.size());
+      const auto marks = static_cast<float>(dotCount + triangleCount);
       const float total = dot * static_cast<float>(dotCount)
-          + rhombus * static_cast<float>(rhombusCount)
+          + triangle * static_cast<float>(triangleCount)
           + kDotGap * std::max(0.0F, marks - 1.0F);
       float cursor = std::round((cellMain - total) * 0.5F);
 
@@ -1018,19 +1017,20 @@ namespace shell::dock {
           cursor += dot + kDotGap;
         }
       }
-      for (std::size_t i = 0; i < item.rhombuses.size(); ++i) {
-        Box* node = item.rhombuses[i];
+      for (std::size_t i = 0; i < item.triangles.size(); ++i) {
+        Glyph* node = item.triangles[i];
         if (node == nullptr) {
           continue;
         }
-        node->setVisible(i < rhombusCount);
-        if (i < rhombusCount) {
-          node->setFill(color);
-          // Not rounded: its centre belongs on the dots' line, and its edges are slanted anyway.
-          const float main = cursor + (rhombus - side) * 0.5F;
-          const float cross = rowCentre - side * 0.5F;
+        node->setVisible(i < triangleCount);
+        if (i < triangleCount) {
+          node->setColor(color);
+          // Outside the layout nothing else measures it, and unmeasured it is drawn off its place.
+          node->measure(renderer);
+          const float main = cursor + (triangle - node->width()) * 0.5F;
+          const float cross = rowCentre - node->height() * 0.5F;
           node->setPosition(vert ? cross : main, vert ? main : cross);
-          cursor += rhombus + kDotGap;
+          cursor += triangle + kDotGap;
         }
       }
     }
@@ -1118,7 +1118,7 @@ namespace shell::dock {
       }
 
       if (cfg.showOtherScreens) {
-        layoutScreenIndicators(item, model, cfg);
+        layoutScreenIndicators(item, model, cfg, renderer);
       } else if (cfg.showDots) {
         const std::size_t dotCount = model.allMinimized ? 0 : std::min<std::size_t>(count, 3);
         const auto iSize = static_cast<float>(cfg.iconSize);

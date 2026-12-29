@@ -26,16 +26,16 @@ namespace shell::dock {
   struct DockInstance;
   struct DockSnapshot;
 
-  // show_other_screens: at most this many rhombuses and stacked minimised lines.
-  inline constexpr std::size_t kDockMaxRhombuses = 3;
+  // show_other_screens: at most this many triangles and stacked minimised lines.
+  inline constexpr std::size_t kDockMaxTriangles = 3;
   inline constexpr std::size_t kDockMaxMinimizedLines = 3;
 
   struct DockItemView {
     InputArea* area = nullptr;
     std::array<Box*, 3> dotIndicators{};
     Box* minimizedIndicator = nullptr;
-    // show_other_screens: a rhombus per window on another screen, and the minimised lines.
-    std::array<Box*, kDockMaxRhombuses> rhombuses{};
+    // show_other_screens: a triangle per window on another screen, and the minimised lines.
+    std::array<Glyph*, kDockMaxTriangles> triangles{};
     std::array<Box*, kDockMaxMinimizedLines> minimizedLines{};
     // pinned_separator: drawn by the first unpinned item, in the gap before it.
     Box* separator = nullptr;
