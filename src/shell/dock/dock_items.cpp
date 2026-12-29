@@ -311,6 +311,7 @@ namespace {
   void configureDockTooltip(InputArea& area, const DockConfig& cfg, std::string text) {
     area.setTooltip(std::move(text));
     area.setTooltipPlacement(tooltipPlacementAwayFromEdge(dockEdgeKey(cfg.position)));
+    area.setTooltipPointer(true);
     area.setTooltipAnchorInsets(
         TooltipAnchorInsets{
             .top = kCellPad,
