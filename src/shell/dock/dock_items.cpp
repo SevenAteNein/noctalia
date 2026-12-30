@@ -50,8 +50,9 @@ namespace {
   constexpr float kMinimizedIndicatorLength = 12.0F;
   constexpr float kMinimizedIndicatorThickness = 2.0F;
   constexpr float kMinimizedLineGap = 1.0F;
-  // A triangle with about the area of a dot, so the two look the same size.
-  constexpr float kTriangleWidthRatio = 1.4F;     // of the dot's diameter
+  // A little smaller and fainter than the dots: windows on this screen come first.
+  constexpr float kTriangleWidthRatio = 1.15F; // of the dot's diameter
+  constexpr float kTriangleAlpha = 0.75F;
   constexpr float kTriangleGlyphInkWidth = 0.83F; // how much of its square the glyph fills
   constexpr float kSeparatorThickness = 2.0F;
   constexpr float kSeparatorLengthRatio = 0.5F; // of the cell
@@ -750,7 +751,7 @@ namespace shell::dock {
               ui::glyph({
                   .glyph = "triangle-inverted-filled",
                   .glyphSize = glyphSize,
-                  .color = colorSpecFromRole(ColorRole::Secondary),
+                  .color = colorSpecFromRole(ColorRole::Secondary, kTriangleAlpha),
                   .visible = false,
                   .participatesInLayout = false,
               })
@@ -1024,7 +1025,7 @@ namespace shell::dock {
         }
         node->setVisible(i < triangleCount);
         if (i < triangleCount) {
-          node->setColor(color);
+          node->setColor(colorSpecFromRole(model.active ? ColorRole::Primary : ColorRole::Secondary, kTriangleAlpha));
           // Outside the layout nothing else measures it, and unmeasured it is drawn off its place.
           node->measure(renderer);
           const float main = cursor + (triangle - node->width()) * 0.5F;
